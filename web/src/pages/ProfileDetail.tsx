@@ -3,45 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, errorText, FISERV_PROJECTS, type ConfigValue, type Profile } from '../api'
 import { useAuth } from '../auth'
 import { ErrorBox, Field, KeyValues } from '../components/Common'
+import { ChangeSummary, ConfigRowsEditor, emptyRow, toConfig, toRows, type Row } from '../components/ConfigEditor'
 import Modal from '../components/Modal'
 import { fmtDate } from '../format'
 import { t } from '../i18n'
 import { ProfileDialog } from './Profiles'
-
-type Kind = 'text' | 'number' | 'boolean'
-interface Row {
-  key: string
-  kind: Kind
-  value: string
-}
-
-const SECRET_KEYS = ['authenticationcode', 'factor1', 'factor2', 'did', 'genkey']
-
-function toRows(config: Record<string, ConfigValue>): Row[] {
-  return Object.entries(config).map(([key, v]) => ({
-    key,
-    kind: typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'boolean' : 'text',
-    value: String(v),
-  }))
-}
-
-function toConfig(rows: Row[]): { config: Record<string, ConfigValue>; error: string | null } {
-  const config: Record<string, ConfigValue> = {}
-  for (const r of rows) {
-    const key = r.key.trim()
-    if (!key && !r.value.trim()) continue
-    if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key)) return { config, error: `Invalid field name "${key}"` }
-    if (SECRET_KEYS.includes(key.toLowerCase())) return { config, error: `"${key}" is a processor secret – it is set per terminal` }
-    if (key in config) return { config, error: `Duplicate field "${key}"` }
-    if (r.kind === 'number') {
-      const n = Number(r.value)
-      if (r.value.trim() === '' || Number.isNaN(n)) return { config, error: `"${key}" must be a number` }
-      config[key] = n
-    } else if (r.kind === 'boolean') config[key] = r.value === 'true'
-    else config[key] = r.value
-  }
-  return { config, error: null }
-}
 
 export default function ProfileDetailPage() {
   const { id } = useParams()
@@ -130,7 +96,9 @@ export default function ProfileDetailPage() {
         </>
       )}
 
-      {copying && <ProfileDialog source={p} onClose={() => setCopying(false)} onSaved={(c) => (setCopying(false), navigate(`/profiles/${c.id}`))} />}
+      {copying && (
+        <ProfileDialog source={p} onClose={() => setCopying(false)} onSaved={(c) => (setCopying(false), navigate(`/profiles/${c.id}`))} />
+      )}
     </div>
   )
 }
@@ -138,12 +106,10 @@ export default function ProfileDetailPage() {
 function ProfileEditor({ profile, onCancel, onSaved }: { profile: Profile; onCancel: () => void; onSaved: (p: Profile) => void }) {
   const [name, setName] = useState(profile.name)
   const [project, setProject] = useState(profile.fiservProject ?? '')
-  const [rows, setRows] = useState<Row[]>(() => [...toRows(profile.config), { key: '', kind: 'text', value: '' }])
+  const [rows, setRows] = useState<Row[]>(() => [...toRows(profile.config), emptyRow()])
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<Record<string, ConfigValue> | null>(null)
   const [busy, setBusy] = useState(false)
-
-  const update = (i: number, change: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...change } : r)))
 
   const review = (e: React.FormEvent) => {
     e.preventDefault()
@@ -189,40 +155,7 @@ function ProfileEditor({ profile, onCancel, onSaved }: { profile: Profile; onCan
         <h2>Fields</h2>
         <p className="muted small">Field names are sent to the terminal exactly as written (processorConfig). Secrets are set per terminal.</p>
       </div>
-      <div className="config-editor">
-        <div className="config-row config-head">
-          <span>Field</span>
-          <span>Type</span>
-          <span>Value</span>
-          <span />
-        </div>
-        {rows.map((r, i) => (
-          <div className="config-row" key={i}>
-            <input className="mono" value={r.key} placeholder="fieldName" onChange={(e) => update(i, { key: e.target.value })} />
-            <select value={r.kind} onChange={(e) => update(i, { kind: e.target.value as Kind, value: e.target.value === 'boolean' ? 'true' : r.value })}>
-              <option value="text">Text</option>
-              <option value="number">Number</option>
-              <option value="boolean">true / false</option>
-            </select>
-            {r.kind === 'boolean' ? (
-              <select value={r.value} onChange={(e) => update(i, { value: e.target.value })}>
-                <option value="true">true</option>
-                <option value="false">false</option>
-              </select>
-            ) : (
-              <input className="mono" value={r.value} onChange={(e) => update(i, { value: e.target.value })} inputMode={r.kind === 'number' ? 'decimal' : undefined} />
-            )}
-            <button type="button" className="icon" aria-label="Remove field" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-              ×
-            </button>
-          </div>
-        ))}
-        <div>
-          <button type="button" className="link" onClick={() => setRows([...rows, { key: '', kind: 'text', value: '' }])}>
-            + Add field
-          </button>
-        </div>
-      </div>
+      <ConfigRowsEditor rows={rows} onChange={setRows} />
       <ErrorBox error={error} />
       <div className="actions">
         <button type="button" onClick={onCancel}>
@@ -253,31 +186,5 @@ function ProfileEditor({ profile, onCancel, onSaved }: { profile: Profile; onCan
         </Modal>
       )}
     </form>
-  )
-}
-
-function ChangeSummary({ before, after }: { before: Record<string, ConfigValue>; after: Record<string, ConfigValue> }) {
-  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
-  const changes = keys.filter((k) => before[k] !== after[k])
-  if (changes.length === 0) return <p className="muted">No field changes.</p>
-  return (
-    <table className="grid">
-      <thead>
-        <tr>
-          <th>Field</th>
-          <th>Before</th>
-          <th>After</th>
-        </tr>
-      </thead>
-      <tbody>
-        {changes.map((k) => (
-          <tr key={k}>
-            <td className="mono">{k}</td>
-            <td className="mono">{k in before ? String(before[k]) : <span className="muted">—</span>}</td>
-            <td className="mono">{k in after ? String(after[k]) : <span className="muted">removed</span>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }

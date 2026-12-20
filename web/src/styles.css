@@ -684,3 +684,100 @@ h1.mono {
 .card.stack h2 {
   margin-bottom: 4px;
 }
+
+/* ---------- Терминал: статуси, действия, тайни ---------- */
+.badge-in_stock {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.badge-in_repair {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.badge-damaged {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px dashed var(--danger);
+}
+.badge-dev {
+  background: #6b3fd6;
+  color: #fff;
+  font-family: inherit;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.info-box,
+.notice-box {
+  border-radius: 6px;
+  padding: 10px 12px;
+  line-height: 1.5;
+}
+.info-box {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.notice-box {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.warn-text {
+  color: var(--warn);
+  font-weight: 600;
+}
+.menu-wrap {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 200px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  padding: 4px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+}
+.menu button {
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+.menu button:hover {
+  background: var(--surface-2);
+}
+.menu button.menu-danger {
+  color: var(--danger);
+}
+.secret-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.secret-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(160px, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.secret-row:last-child {
+  border-bottom: none;
+}
+.pick.pick-swap {
+  grid-template-columns: auto 120px 110px 1fr auto;
+}
+.modal form h3,
+.modal .stack > h3 {
+  margin: 4px 0 -4px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}

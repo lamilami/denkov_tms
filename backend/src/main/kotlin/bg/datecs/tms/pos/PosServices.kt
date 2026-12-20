@@ -46,7 +46,8 @@ class HeartbeatService(
 
         return when {
             t.status == TerminalStatus.BLOCKED.name -> HeartbeatReply.format(HeartbeatReply.BLOCKED, "Terminal is blocked")
-            t.status == TerminalStatus.RETIRED.name -> HeartbeatReply.format(HeartbeatReply.UNKNOWN_TERMINAL, "Terminal is retired")
+            t.status in TerminalStatus.OUT_OF_SERVICE -> HeartbeatReply.format(HeartbeatReply.UNKNOWN_TERMINAL, "Terminal is not in service")
+            t.status in TerminalStatus.WAREHOUSE -> HeartbeatReply.format(HeartbeatReply.OK, "OK")
             // UAY и при чакащ RKL – autoRkl идва само в checkVer, а UAY го предизвиква веднага.
             // ... и при по-нова парола за App Lock от докладваната versions.appLockVersion.
             t.merchant != null && (offers.offersFor(t, known).isNotEmpty() || rkl.pendingFor(t.id) != null ||

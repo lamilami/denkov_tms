@@ -44,7 +44,8 @@ class CheckVerService(
 
         when (t.status) {
             TerminalStatus.BLOCKED.name -> return retOnly(RetCode.BLOCKED, "Terminal is blocked")
-            TerminalStatus.RETIRED.name -> return retOnly(RetCode.INVT, "Terminal is retired")
+            in TerminalStatus.OUT_OF_SERVICE -> return retOnly(RetCode.INVT, "Terminal is not in service")
+            in TerminalStatus.WAREHOUSE -> return retOnly(RetCode.NYAS, "Terminal is in stock")
         }
         val merchant = t.merchant ?: return retOnly(RetCode.NYAS, "Terminal is not assigned to a merchant")
         val processor = t.effectiveProcessor

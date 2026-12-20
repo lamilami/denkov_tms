@@ -78,7 +78,7 @@ class ProfileService(private val jdbc: JdbcClient, private val audit: AuditWrite
         val project = project(processor, f.fiservProject)
         val name = name(f.name)
         uniqueName(name, null)
-        val config = config(f.config ?: emptyMap())
+        val config = validateConfig(f.config ?: emptyMap())
         val id = jdbc.sql(
             """
             INSERT INTO processor_profile (organization_id, processor, fiserv_project, name, config)
@@ -101,7 +101,7 @@ class ProfileService(private val jdbc: JdbcClient, private val audit: AuditWrite
         val project = if (f.fiservProject != null) project(before.processor, f.fiservProject) else before.fiservProject
         val name = if (f.name != null) name(f.name) else before.name
         uniqueName(name, id)
-        val config = if (f.config != null) config(f.config) else before.config
+        val config = if (f.config != null) validateConfig(f.config) else before.config
         jdbc.sql(
             """
             UPDATE processor_profile SET name = :name, fiserv_project = :proj, config = CAST(:cfg AS jsonb), updated_at = now()
@@ -162,7 +162,7 @@ class ProfileService(private val jdbc: JdbcClient, private val audit: AuditWrite
      * Плосък обект: ключ → текст, число или true/false. Тайните (Authentication Code, фактори, DID, GenKey)
      * никога не са в профила – те са на терминала, криптирани.
      */
-    private fun config(raw: Map<String, Any?>): Map<String, Any?> {
+    fun validateConfig(raw: Map<String, Any?>): Map<String, Any?> {
         if (raw.size > 100) throw badRequest("Too many fields (max 100)")
         val secretKeys = SecretKind.entries.map { it.jsonKey.lowercase() }.toSet()
         val out = LinkedHashMap<String, Any?>()

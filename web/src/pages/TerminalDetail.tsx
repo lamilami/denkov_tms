@@ -1,29 +1,40 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api, errorText, type IssuedTemporaryPassword, type TerminalDetail } from '../api'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, errorText, type IssuedTemporaryPassword, type LifecycleAction, type TerminalDetail } from '../api'
 import { useAuth } from '../auth'
-import { ErrorBox, KeyValues, OnlineDot, ReasonDialog, StatusBadge } from '../components/Common'
+import { EnvBadge, ErrorBox, KeyValues, OnlineDot, ReasonDialog, StatusBadge } from '../components/Common'
 import Modal from '../components/Modal'
+import { ActionMenu, SecretsDialog, SwapDialog, TerminalEditDialog, TerminalHistory } from '../components/TerminalForms'
 import { dash, fmtAgo, fmtDate } from '../format'
 import { t } from '../i18n'
+import { LIFECYCLE, SECRET_LABELS } from '../terminalStatus'
 
-type Dialog = null | 'block' | 'unblock' | 'temp'
+type Dialog = null | 'block' | 'unblock' | 'temp' | 'edit' | 'secrets' | 'swap' | { action: LifecycleAction }
 
 export default function TerminalDetailPage() {
   const { id } = useParams()
   const { can } = useAuth()
+  const navigate = useNavigate()
   const [d, setD] = useState<TerminalDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [issued, setIssued] = useState<IssuedTemporaryPassword | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [version, setVersion] = useState(0) // презарежда историята след промяна
 
   const load = useCallback(() => {
+    setError(null)
     api<TerminalDetail>(`/terminals/${id}`).then(setD, (e) => setError(errorText(e)))
   }, [id])
 
   useEffect(load, [load])
 
-  if (error) {
+  const updated = (next: TerminalDetail) => {
+    setD(next)
+    setVersion((v) => v + 1)
+  }
+
+  if (error && !d) {
     return (
       <div className="page">
         <Link to="/terminals" className="back">
@@ -35,8 +46,11 @@ export default function TerminalDetailPage() {
   }
   if (!d) return <div className="page muted">{t('common.loading')}</div>
 
+  const atMerchant = d.status === 'ACTIVE' || d.status === 'BLOCKED'
+  const retired = d.status === 'RETIRED'
+
   const block = async (reason: string) => {
-    setD(await api<TerminalDetail>(`/terminals/${d.id}/${dialog === 'block' ? 'block' : 'unblock'}`, 'POST', { reason }))
+    updated(await api<TerminalDetail>(`/terminals/${d.id}/${dialog === 'block' ? 'block' : 'unblock'}`, 'POST', { reason }))
     setDialog(null)
   }
 
@@ -45,9 +59,26 @@ export default function TerminalDetailPage() {
     setDialog(null)
     setIssued(r)
     load()
+    setVersion((v) => v + 1)
+  }
+
+  const runLifecycle = async (action: LifecycleAction, reason: string) => {
+    updated(await api<TerminalDetail>(`/terminals/${d.id}/lifecycle`, 'POST', { action, reason }))
+    setDialog(null)
+  }
+
+  const menu: { label: string; danger?: boolean; onClick: () => void }[] = []
+  if (can('TERMINAL_BLOCK') && d.status === 'ACTIVE') menu.push({ label: 'Block terminal', danger: true, onClick: () => setDialog('block') })
+  if (can('TERMINAL_BLOCK') && d.status === 'BLOCKED') menu.push({ label: 'Unblock terminal', onClick: () => setDialog('unblock') })
+  if (can('TERMINALS_MANAGE')) {
+    for (const [action, a] of Object.entries(LIFECYCLE) as [LifecycleAction, (typeof LIFECYCLE)[LifecycleAction]][]) {
+      if (a.from.includes(d.status)) menu.push({ label: a.label, danger: a.danger, onClick: () => setDialog({ action }) })
+    }
   }
 
   const v = d.versions
+  const lifecycleDialog = dialog && typeof dialog === 'object' ? LIFECYCLE[dialog.action] : null
+
   return (
     <div className="page">
       <Link to="/terminals" className="back">
@@ -55,7 +86,9 @@ export default function TerminalDetailPage() {
       </Link>
       <header className="page-head">
         <div>
-          <h1 className="mono">{d.sn}</h1>
+          <h1 className="mono">
+            {d.sn} <EnvBadge environment={d.environment} />
+          </h1>
           <div className="subtitle">
             <StatusBadge status={d.status} />
             <span>
@@ -64,19 +97,30 @@ export default function TerminalDetailPage() {
           </div>
         </div>
         <div className="actions">
-          {can('APP_LOCK_TEMP_PASSWORD') && (
+          {can('TERMINALS_MANAGE') && !retired && <button onClick={() => setDialog('edit')}>Edit</button>}
+          {can('TERMINAL_SWAP') && atMerchant && d.locationId && <button onClick={() => setDialog('swap')}>Replace device</button>}
+          {can('APP_LOCK_TEMP_PASSWORD') && atMerchant && (
             <button className="primary" onClick={() => setDialog('temp')}>
               Issue temporary password
             </button>
           )}
-          {can('TERMINAL_BLOCK') && d.status === 'ACTIVE' && (
-            <button className="danger" onClick={() => setDialog('block')}>
-              Block terminal
-            </button>
-          )}
-          {can('TERMINAL_BLOCK') && d.status === 'BLOCKED' && <button onClick={() => setDialog('unblock')}>Unblock terminal</button>}
+          <ActionMenu label="More" items={menu} />
         </div>
       </header>
+
+      {notice && (
+        <div className="notice-box">
+          {notice}{' '}
+          <button className="link" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {d.status === 'IN_STOCK' && (
+        <div className="info-box">
+          In stock. Configure the terminal (Edit, Secrets), then link it to a merchant from the merchant's page – it becomes active.
+        </div>
+      )}
 
       <div className="cards">
         <section className="card">
@@ -86,12 +130,15 @@ export default function TerminalDetailPage() {
               ['Serial number', <span className="mono">{d.sn}</span>],
               ['Terminal ID', d.tid && <span className="mono">{d.tid}</span>],
               ['Model', d.model],
+              ['Environment', d.environment === 'DEVELOPMENT' ? 'Development' : 'Production'],
               ['Organization', d.organization.name],
+              ['Purchase order', d.purchaseOrder],
               ['Last seen', fmtDate(d.lastSeenAt)],
               ['Last IP', d.lastIp],
               ['Heartbeat interval', `${d.heartbeatIntervalMin} min`],
             ]}
           />
+          {d.notes && <p className="notes">{d.notes}</p>}
         </section>
 
         <section className="card">
@@ -100,7 +147,10 @@ export default function TerminalDetailPage() {
             <KeyValues
               rows={[
                 ['MID', <span className="mono">{d.merchant.mid}</span>],
-                ['Name', can('MERCHANTS_VIEW') && d.merchant.id ? <Link to={`/merchants/${d.merchant.id}`}>{d.merchant.name}</Link> : d.merchant.name],
+                [
+                  'Name',
+                  can('MERCHANTS_VIEW') && d.merchant.id ? <Link to={`/merchants/${d.merchant.id}`}>{d.merchant.name}</Link> : d.merchant.name,
+                ],
                 ['Location', d.merchant.location],
                 ['Address', [d.merchant.address, d.merchant.city, d.merchant.state, d.merchant.postalCode].filter(Boolean).join(', ')],
                 ['Phone', d.merchant.phone],
@@ -117,10 +167,7 @@ export default function TerminalDetailPage() {
           <KeyValues
             rows={[
               ['Password', d.appLock.passwordSet ? 'Set' : 'Not set (default password)'],
-              [
-                'Must change',
-                d.appLock.mustChange ? <span className="badge badge-blocked">Temporary password active</span> : 'No',
-              ],
+              ['Must change', d.appLock.mustChange ? <span className="badge badge-blocked">Temporary password active</span> : 'No'],
               ['Version', d.appLock.passwordSet ? String(d.appLock.version) : null],
               ['Updated', fmtDate(d.appLock.updatedAt)],
               ['Updated by', d.appLock.updatedBy],
@@ -130,7 +177,14 @@ export default function TerminalDetailPage() {
         </section>
 
         <section className="card">
-          <h2>Processor</h2>
+          <div className="card-head">
+            <h2>Processor</h2>
+            {can('SECRETS_MANAGE') && !retired && (
+              <button className="link" onClick={() => setDialog('secrets')}>
+                Secrets…
+              </button>
+            )}
+          </div>
           <KeyValues
             rows={[
               ['Processor', d.processor],
@@ -138,7 +192,11 @@ export default function TerminalDetailPage() {
               ['Profile', d.processorProfile],
               ...Object.entries(d.processorConfig).map(([k, val]) => [k, <span className="mono">{dash(val)}</span>] as [string, JSX.Element]),
               ...(d.secrets ?? []).map(
-                (s) => [s.kind, <span className="mono">{s.last4 ? `•••• ${s.last4}` : '—'}</span>] as [string, JSX.Element],
+                (s) =>
+                  [SECRET_LABELS[s.kind]?.label ?? s.kind, <span className="mono">{s.last4 ? `•••• ${s.last4}` : '—'}</span>] as [
+                    string,
+                    JSX.Element,
+                  ],
               ),
             ]}
           />
@@ -198,6 +256,11 @@ export default function TerminalDetailPage() {
         />
       </section>
 
+      <section className="card">
+        <h2>History</h2>
+        <TerminalHistory terminalId={d.id} version={version} />
+      </section>
+
       {(dialog === 'block' || dialog === 'unblock') && (
         <ReasonDialog
           title={dialog === 'block' ? `Block ${d.sn}` : `Unblock ${d.sn}`}
@@ -210,6 +273,31 @@ export default function TerminalDetailPage() {
           danger={dialog === 'block'}
           onConfirm={block}
           onClose={() => setDialog(null)}
+        />
+      )}
+
+      {lifecycleDialog && typeof dialog === 'object' && dialog && (
+        <ReasonDialog
+          title={`${lifecycleDialog.label} – ${d.sn}`}
+          description={lifecycleDialog.description}
+          confirmLabel={lifecycleDialog.confirm}
+          danger={lifecycleDialog.danger}
+          onConfirm={(reason) => runLifecycle(dialog.action, reason)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog === 'edit' && <TerminalEditDialog terminal={d} onClose={() => setDialog(null)} onSaved={(n) => (updated(n), setDialog(null))} />}
+      {dialog === 'secrets' && <SecretsDialog terminal={d} onClose={() => setDialog(null)} onSaved={updated} />}
+      {dialog === 'swap' && (
+        <SwapDialog
+          terminal={d}
+          onClose={() => setDialog(null)}
+          onSwapped={(n) => {
+            setDialog(null)
+            setNotice(`${n.sn} replaced ${d.sn}. ${d.sn} is now in repair or marked as damaged.`)
+            navigate(`/terminals/${n.id}`)
+          }}
         />
       )}
 

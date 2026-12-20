@@ -47,6 +47,12 @@ enum class Permission(vararg val roles: Role) {
     APP_LOCK_TEMP_PASSWORD(Role.ADMIN, Role.SUPPORT),
     /** Последните 4 знака на процесорните тайни. Наблюдателят не ги вижда. */
     SECRETS_LAST4(Role.ADMIN, Role.SUPPORT, Role.MERCHANT_MANAGER),
+    /** Нов терминал, редакция, склад/ремонт/брак, връщане в склада, извеждане от употреба. */
+    TERMINALS_MANAGE(Role.ADMIN, Role.MERCHANT_MANAGER),
+    /** Записване и изтриване на процесорни тайни (само запис – прочитат се само последните 4 знака). */
+    SECRETS_MANAGE(Role.ADMIN, Role.MERCHANT_MANAGER),
+    /** Подмяна на повредено устройство с терминал от склада. */
+    TERMINAL_SWAP(Role.ADMIN, Role.SUPPORT, Role.MERCHANT_MANAGER),
     MERCHANTS_VIEW(Role.ADMIN, Role.FILE_OPERATOR, Role.SUPPORT, Role.MERCHANT_MANAGER, Role.VIEWER),
     /** Мърчанти, локации, свързване на терминали – само в своята организация (освен Администратор). */
     MERCHANTS_MANAGE(Role.ADMIN, Role.MERCHANT_MANAGER),

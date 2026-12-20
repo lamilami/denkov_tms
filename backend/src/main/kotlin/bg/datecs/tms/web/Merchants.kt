@@ -246,7 +246,7 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
             SELECT t.id, t.sn, t.tid, t.model, COALESCE(t.processor, p.processor) AS processor, t.status, t.last_seen_at,
                    COALESCE(t.last_seen_at > now() - make_interval(mins => 3 * t.heartbeat_interval_min), FALSE) AS online
             FROM terminal t LEFT JOIN processor_profile p ON p.id = t.processor_profile_id
-            WHERE t.organization_id = :org AND t.location_id IS NULL AND t.status <> 'RETIRED' $search
+            WHERE t.organization_id = :org AND t.location_id IS NULL AND t.status IN ('IN_STOCK', 'ACTIVE', 'BLOCKED') $search
             ORDER BY t.sn LIMIT 200
             """,
         ).params(params).query { rs, _ ->
@@ -262,15 +262,29 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
         val (merchantId, m, _) = location(u, locationId)
         if (terminalIds.isEmpty()) throw badRequest("Select at least one terminal")
         for (tid in terminalIds.distinct()) {
-            val t = jdbc.sql("SELECT sn, organization_id, location_id FROM terminal WHERE id = :id FOR UPDATE").param("id", tid)
-                .query { rs, _ -> Triple(rs.getString(1), rs.getLong(2), rs.getObject(3) as Long?) }
+            val t = jdbc.sql("SELECT sn, organization_id, location_id, status, tid FROM terminal WHERE id = :id FOR UPDATE").param("id", tid)
+                .query { rs, _ -> listOf(rs.getString(1), rs.getLong(2), rs.getObject(3), rs.getString(4), rs.getString(5)) }
                 .optional().orElseThrow { badRequest("Unknown terminal $tid") }
-            if (t.second != m.organization.id) throw badRequest("Terminal ${t.first} belongs to another organization")
-            if (t.third != null) throw badRequest("Terminal ${t.first} is already linked to a location")
-            jdbc.sql("UPDATE terminal SET location_id = :l, updated_at = now() WHERE id = :id").param("l", locationId).param("id", tid).update()
+            val (sn, org, loc, status, terminalTid) = t
+            if (org != m.organization.id) throw badRequest("Terminal $sn belongs to another organization")
+            if (loc != null) throw badRequest("Terminal $sn is already linked to a location")
+            if (status !in setOf("IN_STOCK", "ACTIVE", "BLOCKED")) throw badRequest("Terminal $sn is $status – only a terminal in stock can go to a merchant")
+            if (terminalTid != null) {
+                val clash = jdbc.sql(
+                    """
+                    SELECT t.sn FROM terminal t JOIN location l ON l.id = t.location_id
+                    WHERE l.merchant_id = :m AND t.tid = :tid LIMIT 1
+                    """,
+                ).param("m", merchantId).param("tid", terminalTid).query(String::class.java).optional().orElse(null)
+                if (clash != null) throw badRequest("TID $terminalTid of $sn is already used by $clash of this merchant")
+            }
+            // От склада при мърчант = активен.
+            jdbc.sql(
+                "UPDATE terminal SET location_id = :l, status = CASE WHEN status = 'IN_STOCK' THEN 'ACTIVE' ELSE status END, updated_at = now() WHERE id = :id",
+            ).param("l", locationId).param("id", tid).update()
             audit.write(
                 u.id, m.organization.id, "TERMINAL_LINK", "TERMINAL", tid.toString(),
-                newValue = mapOf("sn" to t.first, "merchantId" to merchantId, "mid" to m.mid, "locationId" to locationId), ip = ip,
+                newValue = mapOf("sn" to sn, "merchantId" to merchantId, "mid" to m.mid, "locationId" to locationId, "status" to "ACTIVE"), ip = ip,
             )
         }
         return get(u, merchantId)

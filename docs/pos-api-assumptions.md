@@ -47,3 +47,16 @@ App Lock (`appLock` в checkVer, `POST v2/{sn}/appLock`, `VERSION_CONFLICT`) е 
 Решения тук: при изтичане на временна парола (72 ч., `tms.app-lock.temp-password-ttl`) checkVer връща предишния
 хеш с нова версия; ако преди нея не е имало парола, временната остава активна. Повторена заявка с вече записания
 хеш връща `SUCC` (отговорът може да се е изгубил).
+
+## Статуси на терминала (склад) – отговор към терминала
+
+От V5 терминалът има складов жизнен цикъл. Отговорите на POS API са решение тук (за вписване във V1.6):
+
+| Статус | checkVer / appLock | saveHB |
+|---|---|---|
+| `IN_STOCK`, `IN_REPAIR` | `NYAS` („Terminal is in stock“) | `OK` |
+| `ACTIVE` | както досега | както досега |
+| `BLOCKED` | `BLOCKED` | `TSY` |
+| `DAMAGED`, `RETIRED` | `INVT` („Terminal is not in service“) | `INVT` |
+
+Development файл (`package_file.environment = DEVELOPMENT`) се предлага само на терминал със среда `DEVELOPMENT`.

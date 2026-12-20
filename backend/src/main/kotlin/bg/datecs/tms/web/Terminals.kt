@@ -34,6 +34,7 @@ data class TerminalRow(
     val lastSeenAt: OffsetDateTime?,
     val apkVersion: String?,
     val firmwareVersion: String?,
+    val environment: String,
 )
 
 data class TerminalFilter(
@@ -43,6 +44,8 @@ data class TerminalFilter(
     val organizationId: Long? = null,
     /** ONLINE или OFFLINE */
     val connectivity: String? = null,
+    /** PRODUCTION или DEVELOPMENT */
+    val environment: String? = null,
 )
 
 data class MaskedSecret(val kind: String, val last4: String?, val updatedAt: OffsetDateTime)
@@ -83,6 +86,11 @@ data class TerminalDetail(
     val processor: String?,
     val fiservProject: String?,
     val processorProfile: String?,
+    val processorProfileId: Long?,
+    val environment: String,
+    val purchaseOrder: String?,
+    val notes: String?,
+    val locationId: Long?,
     /** Собствените стойности на терминала (без тайни). */
     val processorConfig: Map<String, Any?>,
     /** null = ролята не вижда тайни (Наблюдател). */
@@ -113,6 +121,7 @@ class TerminalWebService(
             params["q"] = like(it)
         }
         f.status?.trim()?.ifBlank { null }?.let { where += "t.status = :status"; params["status"] = it.uppercase() }
+        f.environment?.trim()?.ifBlank { null }?.let { where += "t.environment = :env"; params["env"] = it.uppercase() }
         f.processor?.trim()?.ifBlank { null }?.let { where += "$PROCESSOR = :proc"; params["proc"] = it.uppercase() }
         when (f.connectivity?.uppercase()) {
             "ONLINE" -> where += ONLINE
@@ -126,7 +135,7 @@ class TerminalWebService(
         val rows = jdbc.sql(
             """
             SELECT t.id, t.sn, t.tid, m.mid, m.name AS merchant, o.name AS org, $PROCESSOR AS processor, t.model, t.status,
-                   $ONLINE AS online, t.last_seen_at, v.apk, v.firmware, count(*) OVER () AS total
+                   $ONLINE AS online, t.last_seen_at, v.apk, v.firmware, t.environment, count(*) OVER () AS total
             $FROM
             WHERE ${where.joinToString(" AND ")}
             ORDER BY $order
@@ -137,6 +146,7 @@ class TerminalWebService(
                 rs.getLong("id"), rs.getString("sn"), rs.getString("tid"), rs.getString("mid"), rs.getString("merchant"),
                 rs.getString("org"), rs.getString("processor"), rs.getString("model"), rs.getString("status"),
                 rs.getBoolean("online"), rs.getObject("last_seen_at", OffsetDateTime::class.java), rs.getString("apk"), rs.getString("firmware"),
+                rs.getString("environment"),
             )
         }.list()
         return Page(rows.map { it.second }, rows.firstOrNull()?.first ?: 0, page, size)
@@ -149,6 +159,7 @@ class TerminalWebService(
             SELECT t.id, t.sn, t.tid, t.model, t.status, $ONLINE AS online, t.last_seen_at, t.last_ip, t.heartbeat_interval_min,
                    t.organization_id, o.name AS org, o.type AS org_type, $PROCESSOR AS processor,
                    COALESCE(t.fiserv_project, p.fiserv_project) AS fiserv_project, p.name AS profile, t.processor_config::text AS config,
+                   t.processor_profile_id, t.environment, t.purchase_order, t.notes, t.location_id,
                    m.id AS merchant_id, m.mid, m.name AS merchant, m.phone, m.mcc, l.name AS location, l.address, l.city, l.state, l.postal_code
             $FROM
             WHERE t.id = :id
@@ -205,7 +216,9 @@ class TerminalWebService(
             lastSeenAt = base.lastSeenAt, lastIp = base.lastIp, heartbeatIntervalMin = base.interval,
             organization = OrganizationRef(base.orgId, base.orgName, base.orgType),
             merchant = base.merchant, processor = base.processor, fiservProject = base.fiservProject,
-            processorProfile = base.profile, processorConfig = Json.toMap(base.config),
+            processorProfile = base.profile, processorProfileId = base.profileId, environment = base.environment,
+            purchaseOrder = base.purchaseOrder, notes = base.notes, locationId = base.locationId,
+            processorConfig = Json.toMap(base.config),
             secrets = secrets, versions = versions, heartbeats = heartbeats, updates = updates, rkl = rkl,
             appLock = tempPasswords.status(id),
         )
@@ -217,7 +230,8 @@ class TerminalWebService(
         val (orgId, status) = jdbc.sql("SELECT organization_id, status FROM terminal WHERE id = :id FOR UPDATE").param("id", id)
             .query { rs, _ -> rs.getLong(1) to rs.getString(2) }.optional().orElseThrow { notFound("Terminal not found") }
         if (!u.canSee(orgId)) throw notFound("Terminal not found")
-        if (status == "RETIRED") throw badRequest("Terminal is retired")
+        // Блокира се само терминал при мърчант; складовите статуси се сменят с действията по жизнения цикъл.
+        if (status != "ACTIVE" && status != "BLOCKED") throw badRequest("Only an active or blocked terminal can be blocked or unblocked")
         val target = if (blocked) "BLOCKED" else "ACTIVE"
         if (status != target) {
             jdbc.sql("UPDATE terminal SET status = :s, updated_at = now() WHERE id = :id").param("s", target).param("id", id).update()
@@ -241,7 +255,8 @@ class TerminalWebService(
         val id: Long, val sn: String, val tid: String?, val model: String?, val status: String, val online: Boolean,
         val lastSeenAt: OffsetDateTime?, val lastIp: String?, val interval: Int, val orgId: Long, val orgName: String,
         val orgType: String, val processor: String?, val fiservProject: String?, val profile: String?, val config: String?,
-        val merchant: Map<String, Any?>?,
+        val merchant: Map<String, Any?>?, val profileId: Long?, val environment: String, val purchaseOrder: String?,
+        val notes: String?, val locationId: Long?,
     )
 
     private fun ResultSet.toBase() = Base(
@@ -256,6 +271,8 @@ class TerminalWebService(
                 "state" to getString("state"), "postalCode" to getString("postal_code"),
             )
         },
+        getObject("processor_profile_id") as Long?, getString("environment"), getString("purchase_order"), getString("notes"),
+        getObject("location_id") as Long?,
     )
 
     private fun String.toCamel() = split('_').mapIndexed { i, s -> if (i == 0) s else s.replaceFirstChar(Char::uppercase) }.joinToString("")
@@ -294,13 +311,14 @@ class TerminalController(private val terminals: TerminalWebService, private val 
         @RequestParam(required = false) processor: String?,
         @RequestParam(required = false) organizationId: Long?,
         @RequestParam(required = false) connectivity: String?,
+        @RequestParam(required = false) environment: String?,
         @RequestParam(required = false) page: Int?,
         @RequestParam(required = false) size: Int?,
         @RequestParam(required = false) sort: String?,
     ): Page<TerminalRow> {
         val u = current.require(Permission.TERMINALS_VIEW)
         return terminals.list(
-            u, TerminalFilter(q, status, processor, organizationId, connectivity), (page ?: 0).coerceAtLeast(0), pageSize(size), sort,
+            u, TerminalFilter(q, status, processor, organizationId, connectivity, environment), (page ?: 0).coerceAtLeast(0), pageSize(size), sort,
         )
     }
 

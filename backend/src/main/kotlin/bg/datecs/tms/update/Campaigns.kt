@@ -41,6 +41,8 @@ data class PackageInfo(
     val md5: String,
     val storagePath: String,
     val originalName: String?,
+    /** PRODUCTION или DEVELOPMENT */
+    val environment: String = "PRODUCTION",
 ) {
     /** Име на файла в appDownURL, напр. APK-17.0.1.apk */
     val downloadName: String
@@ -71,7 +73,7 @@ class CampaignRepository(private val jdbc: JdbcClient) {
     fun active(): List<ActiveCampaign> = jdbc.sql(
         """
         SELECT c.id AS c_id, c.target::text AS target,
-               f.id, f.app_identifier, f.version, f.size, f.md5, f.storage_path, f.original_name
+               f.id, f.app_identifier, f.version, f.size, f.md5, f.storage_path, f.original_name, f.environment
         FROM campaign c JOIN package_file f ON f.id = c.package_file_id
         WHERE c.status = 'ACTIVE' AND c.starts_at <= now() AND f.status = 'PUBLISHED'
         ORDER BY c.starts_at DESC, c.id DESC
@@ -82,7 +84,7 @@ class CampaignRepository(private val jdbc: JdbcClient) {
             target = CampaignTarget.parse(rs.getString("target")),
             file = PackageInfo(
                 rs.getLong("id"), rs.getString("app_identifier"), rs.getString("version"), rs.getLong("size"),
-                rs.getString("md5"), rs.getString("storage_path"), rs.getString("original_name"),
+                rs.getString("md5"), rs.getString("storage_path"), rs.getString("original_name"), rs.getString("environment"),
             ),
         )
     }.list()
@@ -153,6 +155,8 @@ class OfferService(private val campaigns: CampaignRepository) {
             .asSequence()
             .filter { it.id !in finished }            // след FAIL не предлагаме отново (без цикъл); нов опит = нова кампания
             .filter { it.target.matches(t) }
+            // Development файл – само за Development терминал.
+            .filter { it.file.environment == "PRODUCTION" || t.environment == "DEVELOPMENT" }
             .filter { Versions.isNewer(it.file.version, versions.forApp(it.file.appIdentifier)) }
             .distinctBy { it.file.appIdentifier }      // по един файл на тип – от най-новата кампания
             .map { Offer(it.id, it.file) }

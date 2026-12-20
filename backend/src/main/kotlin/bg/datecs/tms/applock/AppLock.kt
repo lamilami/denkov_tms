@@ -220,7 +220,8 @@ class AppLockService(
         terminals.touch(t.id, ip)
         when (t.status) {
             TerminalStatus.BLOCKED.name -> return retOnly(RetCode.BLOCKED, "Terminal is blocked")
-            TerminalStatus.RETIRED.name -> return retOnly(RetCode.INVT, "Terminal is retired")
+            in TerminalStatus.OUT_OF_SERVICE -> return retOnly(RetCode.INVT, "Terminal is not in service")
+            in TerminalStatus.WAREHOUSE -> return retOnly(RetCode.NYAS, "Terminal is in stock")
         }
         if (t.merchant == null) return retOnly(RetCode.NYAS, "Terminal is not assigned to a merchant")
 

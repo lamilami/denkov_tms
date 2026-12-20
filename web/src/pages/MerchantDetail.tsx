@@ -252,8 +252,8 @@ function LinkDialog({
     <Modal title={`Link terminals to ${location.name}`} onClose={onClose} wide>
       <div className="stack">
         <p className="muted">
-          Terminals of {merchant.organization.name} that are not linked to any location. After linking, the terminal receives this
-          merchant's data at its next check.
+          Terminals of {merchant.organization.name} in stock (or not linked to any location). A terminal from stock becomes active and
+          receives this merchant's data at its next check. Set its TID and processor settings first (terminal page → Edit).
         </p>
         <input placeholder="Search SN or TID" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
         <div className="pick-list">

@@ -1,10 +1,16 @@
 import { useState, type ReactNode } from 'react'
 import { errorText } from '../api'
 import { t } from '../i18n'
+import { STATUS_LABELS } from '../terminalStatus'
 import Modal from './Modal'
 
 export function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge badge-${status.toLowerCase()}`}>{status}</span>
+  const label = (STATUS_LABELS as Record<string, string>)[status] ?? status
+  return <span className={`badge badge-${status.toLowerCase()}`}>{label}</span>
+}
+
+export function EnvBadge({ environment }: { environment: string }) {
+  return environment === 'DEVELOPMENT' ? <span className="badge badge-dev" title="Development terminal – may receive development builds">DEV</span> : null
 }
 
 export function OnlineDot({ online }: { online: boolean }) {

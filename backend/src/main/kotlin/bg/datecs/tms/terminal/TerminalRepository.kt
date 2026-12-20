@@ -41,12 +41,23 @@ data class TerminalContext(
     val terminalConfigJson: String?,
     val profileConfigJson: String?,
     val profileProcessor: String?,
+    val environment: String = "PRODUCTION",
     val merchant: MerchantInfo?,
 ) {
     val effectiveProcessor: String? get() = (processor ?: profileProcessor)?.uppercase()
 }
 
-enum class TerminalStatus { ACTIVE, BLOCKED, RETIRED }
+enum class TerminalStatus {
+    IN_STOCK, IN_REPAIR, DAMAGED, ACTIVE, BLOCKED, RETIRED;
+
+    companion object {
+        /** В склада или в ремонт – терминалът не е при мърчант (NYAS). */
+        val WAREHOUSE = setOf(IN_STOCK.name, IN_REPAIR.name)
+
+        /** Извън употреба – TMS не го познава (INVT). */
+        val OUT_OF_SERVICE = setOf(DAMAGED.name, RETIRED.name)
+    }
+}
 
 /** Версиите, които терминалът докладва в checkVer / saveHB (обект versions). */
 data class ReportedVersions(
@@ -198,13 +209,14 @@ class TerminalRepository(private val jdbc: JdbcClient) {
             terminalConfigJson = rs.getString("t_cfg"),
             profileConfigJson = rs.getString("p_cfg"),
             profileProcessor = rs.getString("p_processor"),
+            environment = rs.getString("environment"),
             merchant = merchant,
         )
     }
 
     private companion object {
         const val SELECT_CONTEXT = """
-            SELECT t.id, t.sn, t.organization_id, t.model, t.processor, t.fiserv_project, t.tid, t.status,
+            SELECT t.id, t.sn, t.organization_id, t.model, t.processor, t.fiserv_project, t.tid, t.status, t.environment,
                    t.heartbeat_interval_min, t.processor_config::text AS t_cfg,
                    p.config::text AS p_cfg, p.processor AS p_processor,
                    m.id AS m_id, m.mid, m.name AS m_name, m.phone, m.mcc, m.currency_code, m.country_code,

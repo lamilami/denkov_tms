@@ -74,9 +74,13 @@ class LocalDemoData(
     @Transactional
     override fun run(args: ApplicationArguments) {
         val users = jdbc.sql("SELECT count(*) FROM app_user").query(Long::class.java).single()
-        if (users > 0) return
+        if (users > 0) {
+            ensureStock()
+            return
+        }
 
         seeder.apply(demoSeed(), Path.of("."))
+        ensureStock()
         val datecs = org("Datecs")
         val dist = org("Demo Distributor")
         val demoUsers = listOf(
@@ -100,6 +104,27 @@ class LocalDemoData(
     }
 
     private fun org(name: String) = jdbc.sql("SELECT id FROM organization WHERE name = :n").param("n", name).query(Long::class.java).single()
+
+    /** Демо терминали в склада (и за вече създадена демо база): 6 на Datecs, 4 на дистрибутора, 1 в ремонт. */
+    private fun ensureStock() {
+        val exists = jdbc.sql("SELECT count(*) FROM terminal WHERE sn LIKE 'STOCK%'").query(Long::class.java).single()
+        if (exists > 0) return
+        val datecs = org("Datecs")
+        val dist = org("Demo Distributor")
+        val rows = (1..6).map { Triple("STOCK%04d".format(it), datecs, if (it == 6) "IN_REPAIR" else "IN_STOCK") } +
+            (7..10).map { Triple("STOCK%04d".format(it), dist, "IN_STOCK") }
+        for ((sn, org, status) in rows) {
+            jdbc.sql(
+                """
+                INSERT INTO terminal (sn, organization_id, model, status, purchase_order, environment)
+                VALUES (:sn, :o, :m, :s, :po, :env)
+                """,
+            ).param("sn", sn).param("o", org).param("m", if (sn.endsWith("5")) "DX9000" else "DX8000").param("s", status)
+                .param("po", if (org == datecs) "PO-2026-118" else "PO-2026-121")
+                .param("env", if (sn.endsWith("4")) "DEVELOPMENT" else "PRODUCTION").update()
+        }
+        log.info("Local demo: {} terminals added to stock", rows.size)
+    }
 
     /** Последен контакт, версии и heartbeat за част от терминалите – за да има онлайн/офлайн и история. */
     private fun simulateActivity() {

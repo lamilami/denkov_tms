@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, errorText, query, type Organization, type Page, type TerminalRow } from '../api'
 import { useAuth } from '../auth'
-import { ErrorBox, OnlineDot, Pager, StatusBadge } from '../components/Common'
+import { EnvBadge, ErrorBox, OnlineDot, Pager, StatusBadge } from '../components/Common'
+import { NewTerminalDialog } from '../components/TerminalForms'
 import { dash, fmtAgo, fmtDate } from '../format'
 import { t } from '../i18n'
+import { STATUS_LABELS, STATUSES } from '../terminalStatus'
 
 const PAGE_SIZE = 50
 
@@ -23,7 +25,8 @@ const COLUMNS: { key: string; label: string }[] = [
 ]
 
 export default function Terminals() {
-  const { me } = useAuth()
+  const { me, can } = useAuth()
+  const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [data, setData] = useState<Page<TerminalRow> | null>(null)
@@ -68,6 +71,7 @@ export default function Terminals() {
           status: params.get('status'),
           processor: params.get('processor'),
           connectivity: params.get('connectivity'),
+          environment: params.get('environment'),
           organizationId: params.get('organizationId'),
           page,
           size: PAGE_SIZE,
@@ -89,6 +93,11 @@ export default function Terminals() {
       <header className="page-head">
         <h1>{t('nav.terminals')}</h1>
         {data && <span className="muted">{data.total} total</span>}
+        {can('TERMINALS_MANAGE') && (
+          <button className="primary" onClick={() => setCreating(true)}>
+            Add terminal
+          </button>
+        )}
       </header>
 
       <div className="filters">
@@ -98,13 +107,38 @@ export default function Terminals() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <Select label="Status" value={params.get('status')} options={['ACTIVE', 'BLOCKED', 'RETIRED']} onChange={(v) => set({ status: v })} />
-        <Select label="Processor" value={params.get('processor')} options={['TSYS', 'FISERV']} onChange={(v) => set({ processor: v })} />
+        <Select
+          label="Status"
+          value={params.get('status')}
+          options={STATUSES.map((s) => [s, STATUS_LABELS[s]])}
+          onChange={(v) => set({ status: v })}
+        />
+        <Select
+          label="Processor"
+          value={params.get('processor')}
+          options={[
+            ['TSYS', 'TSYS'],
+            ['FISERV', 'Fiserv'],
+          ]}
+          onChange={(v) => set({ processor: v })}
+        />
         <Select
           label="Connectivity"
           value={params.get('connectivity')}
-          options={['ONLINE', 'OFFLINE']}
+          options={[
+            ['ONLINE', 'Online'],
+            ['OFFLINE', 'Offline'],
+          ]}
           onChange={(v) => set({ connectivity: v })}
+        />
+        <Select
+          label="Environment"
+          value={params.get('environment')}
+          options={[
+            ['PRODUCTION', 'Production'],
+            ['DEVELOPMENT', 'Development'],
+          ]}
+          onChange={(v) => set({ environment: v })}
         />
         {orgs.length > 1 && (
           <label className="select">
@@ -138,7 +172,9 @@ export default function Terminals() {
           <tbody>
             {data?.items.map((r) => (
               <tr key={r.id} onClick={() => navigate(`/terminals/${r.id}`)}>
-                <td className="mono strong">{r.sn}</td>
+                <td className="mono strong nowrap">
+                  {r.sn} <EnvBadge environment={r.environment} />
+                </td>
                 <td className="mono">{dash(r.tid)}</td>
                 <td className="mono">{dash(r.mid)}</td>
                 <td>{dash(r.merchant)}</td>
@@ -166,6 +202,7 @@ export default function Terminals() {
         </table>
       </div>
       {data && <Pager page={page} size={PAGE_SIZE} total={data.total} onPage={(p) => set({ page: p > 0 ? String(p) : null }, false)} />}
+      {creating && <NewTerminalDialog onClose={() => setCreating(false)} onSaved={(d) => navigate(`/terminals/${d.id}`)} />}
     </div>
   )
 }
@@ -178,7 +215,7 @@ function Select({
 }: {
   label: string
   value: string | null
-  options: string[]
+  options: [string, string][]
   onChange: (v: string | null) => void
 }) {
   return (
@@ -186,9 +223,9 @@ function Select({
       <span>{label}</span>
       <select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">{t('common.all')}</option>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o.charAt(0) + o.slice(1).toLowerCase()}
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
           </option>
         ))}
       </select>

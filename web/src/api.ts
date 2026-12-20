@@ -14,7 +14,7 @@ function csrfToken(): string {
   return m ? decodeURIComponent(m[1]) : ''
 }
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export async function api<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -72,6 +72,9 @@ export type Permission =
   | 'MERCHANTS_MANAGE'
   | 'PROFILES_VIEW'
   | 'PROFILES_MANAGE'
+  | 'TERMINALS_MANAGE'
+  | 'SECRETS_MANAGE'
+  | 'TERMINAL_SWAP'
 
 export interface Organization {
   id: number
@@ -101,7 +104,17 @@ export interface Page<T> {
   size: number
 }
 
-export type TerminalStatus = 'ACTIVE' | 'BLOCKED' | 'RETIRED'
+export type TerminalStatus = 'IN_STOCK' | 'IN_REPAIR' | 'DAMAGED' | 'ACTIVE' | 'BLOCKED' | 'RETIRED'
+export type Environment = 'PRODUCTION' | 'DEVELOPMENT'
+export type LifecycleAction = 'SEND_TO_REPAIR' | 'REPAIRED' | 'MARK_DAMAGED' | 'RESTORE' | 'RETURN_TO_STOCK' | 'RETIRE'
+
+export interface SwapCandidate {
+  id: number
+  sn: string
+  model: string | null
+  environment: Environment
+  purchaseOrder: string | null
+}
 
 export interface TerminalRow {
   id: number
@@ -117,6 +130,7 @@ export interface TerminalRow {
   lastSeenAt: string | null
   apkVersion: string | null
   firmwareVersion: string | null
+  environment: Environment
 }
 
 export interface AppLockStatus {
@@ -143,6 +157,11 @@ export interface TerminalDetail {
   processor: string | null
   fiservProject: string | null
   processorProfile: string | null
+  processorProfileId: number | null
+  environment: Environment
+  purchaseOrder: string | null
+  notes: string | null
+  locationId: number | null
   processorConfig: Record<string, unknown>
   secrets: { kind: string; last4: string | null; updatedAt: string }[] | null
   versions: Record<string, string | null>
