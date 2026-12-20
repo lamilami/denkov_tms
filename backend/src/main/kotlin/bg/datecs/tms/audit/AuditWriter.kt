@@ -5,6 +5,26 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.Types
 
+/**
+ * Причина по подразбиране за записите в одита в текущата нишка – напр. „CSV import #12 (stock.csv), line 5“,
+ * за да се вижда откъде идва промяна, направена от импорт.
+ */
+object AuditContext {
+    private val current = ThreadLocal<String?>()
+
+    fun <T> withReason(reason: String, block: () -> T): T {
+        val previous = current.get()
+        current.set(reason)
+        try {
+            return block()
+        } finally {
+            if (previous == null) current.remove() else current.set(previous)
+        }
+    }
+
+    fun reason(): String? = current.get()
+}
+
 /** Одит лог: кой, кога, какво, стара и нова стойност (без тайни и пароли), причина. */
 @Repository
 class AuditWriter(private val jdbc: JdbcClient) {
@@ -27,6 +47,6 @@ class AuditWriter(private val jdbc: JdbcClient) {
         ).param("u", userId, Types.BIGINT).param("o", orgId, Types.BIGINT).param("a", action).param("et", entityType)
             .param("e", entityId, Types.VARCHAR)
             .param("ov", oldValue?.let(Json::write), Types.VARCHAR).param("nv", newValue?.let(Json::write), Types.VARCHAR)
-            .param("r", reason, Types.VARCHAR).param("ip", ip, Types.VARCHAR).update()
+            .param("r", reason ?: AuditContext.reason(), Types.VARCHAR).param("ip", ip, Types.VARCHAR).update()
     }
 }

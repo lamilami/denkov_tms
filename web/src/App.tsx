@@ -11,6 +11,9 @@ import Merchants from './pages/Merchants'
 import MerchantDetailPage from './pages/MerchantDetail'
 import Profiles from './pages/Profiles'
 import ProfileDetailPage from './pages/ProfileDetail'
+import Imports from './pages/Imports'
+import ImportNew from './pages/ImportNew'
+import ImportDetail from './pages/ImportDetail'
 import { t } from './i18n'
 
 export default function App() {
@@ -39,6 +42,9 @@ export default function App() {
         {can('MERCHANTS_VIEW') && <Route path="/merchants/:id" element={<MerchantDetailPage />} />}
         {can('PROFILES_VIEW') && <Route path="/profiles" element={<Profiles />} />}
         {can('PROFILES_VIEW') && <Route path="/profiles/:id" element={<ProfileDetailPage />} />}
+        {can('IMPORTS') && <Route path="/imports" element={<Imports />} />}
+        {can('IMPORTS') && <Route path="/imports/new" element={<ImportNew />} />}
+        {can('IMPORTS') && <Route path="/imports/:id" element={<ImportDetail />} />}
         {can('USERS_MANAGE') && <Route path="/users" element={<Users />} />}
         {can('AUDIT_VIEW') && <Route path="/audit" element={<Audit />} />}
         <Route path="*" element={<Navigate to={home} replace />} />

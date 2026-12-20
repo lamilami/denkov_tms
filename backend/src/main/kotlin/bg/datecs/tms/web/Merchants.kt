@@ -166,8 +166,31 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
         return m.copy(locations = locations)
     }
 
+    // Публичните методи с @Transactional са за Web; *Core методите вършат работата в транзакцията на извикващия
+    // (CSV импортът ги вика ред по ред в своята транзакция).
+
     @Transactional
-    fun create(u: WebUser, f: MerchantForm, ip: String?): MerchantView {
+    fun create(u: WebUser, f: MerchantForm, ip: String?): MerchantView = get(u, createCore(u, f, ip))
+
+    @Transactional
+    fun update(u: WebUser, id: Long, f: MerchantForm, ip: String?): MerchantView {
+        updateCore(u, id, f, ip)
+        return get(u, id)
+    }
+
+    @Transactional
+    fun addLocation(u: WebUser, merchantId: Long, f: LocationForm, ip: String?): MerchantView {
+        addLocationCore(u, merchantId, f, ip)
+        return get(u, merchantId)
+    }
+
+    @Transactional
+    fun updateLocation(u: WebUser, locationId: Long, f: LocationForm, ip: String?): MerchantView = get(u, updateLocationCore(u, locationId, f, ip))
+
+    @Transactional
+    fun link(u: WebUser, locationId: Long, terminalIds: List<Long>, ip: String?): MerchantView = get(u, linkCore(u, locationId, terminalIds, ip))
+
+    fun createCore(u: WebUser, f: MerchantForm, ip: String?): Long {
         val orgId = f.organizationId ?: u.organizationId
         if (!u.canSee(orgId)) throw forbidden("You can only create merchants in your organization")
         requireOrg(orgId)
@@ -181,11 +204,10 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
         ).param("o", orgId).bindMerchant(v).query(Long::class.java).single()
         val created = get(u, id)
         audit.write(u.id, orgId, "MERCHANT_CREATE", "MERCHANT", id.toString(), newValue = snapshot(created), ip = ip)
-        return created
+        return id
     }
 
-    @Transactional
-    fun update(u: WebUser, id: Long, f: MerchantForm, ip: String?): MerchantView {
+    fun updateCore(u: WebUser, id: Long, f: MerchantForm, ip: String?) {
         val before = get(u, id)
         if (f.organizationId != null && f.organizationId != before.organization.id) throw badRequest("A merchant cannot move to another organization")
         val v = validate(f, before)
@@ -199,11 +221,9 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
         ).param("id", id).bindMerchant(v).update()
         val after = get(u, id)
         audit.write(u.id, before.organization.id, "MERCHANT_UPDATE", "MERCHANT", id.toString(), snapshot(before), snapshot(after), ip = ip)
-        return after
     }
 
-    @Transactional
-    fun addLocation(u: WebUser, merchantId: Long, f: LocationForm, ip: String?): MerchantView {
+    fun addLocationCore(u: WebUser, merchantId: Long, f: LocationForm, ip: String?): Long {
         val m = get(u, merchantId)
         val v = validate(f, null)
         uniqueLocation(merchantId, v.name!!, null)
@@ -214,11 +234,11 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
             """,
         ).param("m", merchantId).bindLocation(v).query(Long::class.java).single()
         audit.write(u.id, m.organization.id, "LOCATION_CREATE", "LOCATION", id.toString(), newValue = locationSnapshot(v, merchantId), ip = ip)
-        return get(u, merchantId)
+        return id
     }
 
-    @Transactional
-    fun updateLocation(u: WebUser, locationId: Long, f: LocationForm, ip: String?): MerchantView {
+    /** Връща id на мърчанта. */
+    fun updateLocationCore(u: WebUser, locationId: Long, f: LocationForm, ip: String?): Long {
         val (merchantId, m, before) = location(u, locationId)
         val v = validate(f, before)
         uniqueLocation(merchantId, v.name!!, locationId)
@@ -233,7 +253,7 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
             u.id, m.organization.id, "LOCATION_UPDATE", "LOCATION", locationId.toString(),
             locationSnapshot(before.toForm(), merchantId), locationSnapshot(v, merchantId), ip = ip,
         )
-        return get(u, merchantId)
+        return merchantId
     }
 
     /** Терминали от същата организация без локация – кандидати за свързване. */
@@ -257,8 +277,8 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
         }.list()
     }
 
-    @Transactional
-    fun link(u: WebUser, locationId: Long, terminalIds: List<Long>, ip: String?): MerchantView {
+    /** Връща id на мърчанта. */
+    fun linkCore(u: WebUser, locationId: Long, terminalIds: List<Long>, ip: String?): Long {
         val (merchantId, m, _) = location(u, locationId)
         if (terminalIds.isEmpty()) throw badRequest("Select at least one terminal")
         for (tid in terminalIds.distinct()) {
@@ -287,7 +307,7 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
                 newValue = mapOf("sn" to sn, "merchantId" to merchantId, "mid" to m.mid, "locationId" to locationId, "status" to "ACTIVE"), ip = ip,
             )
         }
-        return get(u, merchantId)
+        return merchantId
     }
 
     /** Терминал без мърчант получава NYAS в checkVer – спира да получава конфигурация. */

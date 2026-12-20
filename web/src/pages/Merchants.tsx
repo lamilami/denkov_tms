@@ -54,11 +54,14 @@ export default function Merchants() {
       <header className="page-head">
         <h1>{t('nav.merchants')}</h1>
         {data && <span className="muted">{data.total} total</span>}
-        {can('MERCHANTS_MANAGE') && (
-          <button className="primary" onClick={() => setCreating(true)}>
-            New merchant
-          </button>
-        )}
+        <div className="actions">
+          {can('IMPORTS') && <button onClick={() => navigate('/imports/new?type=MERCHANTS')}>Import CSV</button>}
+          {can('MERCHANTS_MANAGE') && (
+            <button className="primary" onClick={() => setCreating(true)}>
+              New merchant
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="filters">

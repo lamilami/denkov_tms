@@ -53,6 +53,8 @@ enum class Permission(vararg val roles: Role) {
     SECRETS_MANAGE(Role.ADMIN, Role.MERCHANT_MANAGER),
     /** Подмяна на повредено устройство с терминал от склада. */
     TERMINAL_SWAP(Role.ADMIN, Role.SUPPORT, Role.MERCHANT_MANAGER),
+    /** CSV импорт (мърчанти, терминали в склада, свързване); всеки вид проверява и своите права. */
+    IMPORTS(Role.ADMIN, Role.MERCHANT_MANAGER),
     MERCHANTS_VIEW(Role.ADMIN, Role.FILE_OPERATOR, Role.SUPPORT, Role.MERCHANT_MANAGER, Role.VIEWER),
     /** Мърчанти, локации, свързване на терминали – само в своята организация (освен Администратор). */
     MERCHANTS_MANAGE(Role.ADMIN, Role.MERCHANT_MANAGER),

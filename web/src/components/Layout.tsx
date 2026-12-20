@@ -19,6 +19,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           {can('TERMINALS_VIEW') && <NavLink to="/terminals">{t('nav.terminals')}</NavLink>}
           {can('MERCHANTS_VIEW') && <NavLink to="/merchants">{t('nav.merchants')}</NavLink>}
           {can('PROFILES_VIEW') && <NavLink to="/profiles">{t('nav.profiles')}</NavLink>}
+          {can('IMPORTS') && <NavLink to="/imports">{t('nav.imports')}</NavLink>}
           {can('AUDIT_VIEW') && <NavLink to="/audit">{t('nav.audit')}</NavLink>}
           {can('USERS_MANAGE') && <NavLink to="/users">{t('nav.users')}</NavLink>}
         </nav>

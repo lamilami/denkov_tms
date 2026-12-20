@@ -781,3 +781,76 @@ h1.mono {
   letter-spacing: 0.04em;
   color: var(--muted);
 }
+
+/* ---------- CSV импорт ---------- */
+.type-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.type-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  align-items: start;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.type-card input {
+  grid-row: span 2;
+  margin-top: 3px;
+}
+.type-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+a.button-link {
+  display: inline-block;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 7px 14px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+a.button-link:hover {
+  background: var(--surface-2);
+}
+.stat-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.stat-value {
+  font-size: 24px;
+  font-weight: 650;
+}
+.stat-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.stat-ok .stat-value {
+  color: var(--ok);
+}
+.stat-bad .stat-value {
+  color: var(--danger);
+}
+.error-text {
+  color: var(--danger);
+}
+.check.small {
+  font-size: 13px;
+  color: var(--muted);
+}

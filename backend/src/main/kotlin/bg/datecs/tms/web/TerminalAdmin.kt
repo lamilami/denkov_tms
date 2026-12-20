@@ -108,9 +108,26 @@ class TerminalAdminService(
 
     // ---------- нов терминал ----------
 
+    // Публичните методи с @Transactional са за Web; *Core методите вършат работата в транзакцията на извикващия
+    // (CSV импортът ги вика ред по ред в своята транзакция).
+
     /** Нов терминал влиза в склада (IN_STOCK). Към мърчант се свързва от страницата на мърчанта. */
     @Transactional
-    fun create(u: WebUser, f: TerminalForm, ip: String?): TerminalDetail {
+    fun create(u: WebUser, f: TerminalForm, ip: String?): TerminalDetail = terminals.detail(u, createCore(u, f, ip))
+
+    @Transactional
+    fun update(u: WebUser, id: Long, f: TerminalForm, ip: String?): TerminalDetail {
+        updateCore(u, id, f, ip)
+        return terminals.detail(u, id)
+    }
+
+    @Transactional
+    fun setSecret(u: WebUser, id: Long, kind: String, value: String, ip: String?): TerminalDetail {
+        setSecretCore(u, id, kind, value, ip)
+        return terminals.detail(u, id)
+    }
+
+    fun createCore(u: WebUser, f: TerminalForm, ip: String?): Long {
         val sn = f.sn?.trim().orEmpty()
         if (!SN.matches(sn)) throw badRequest("Serial number: 4–32 letters, digits or '-'")
         val exists = jdbc.sql("SELECT 1 FROM terminal WHERE upper(sn) = upper(:sn)").param("sn", sn).query(Int::class.java).optional().isPresent
@@ -135,20 +152,18 @@ class TerminalAdminService(
         val hasMore = listOf(f.tid, f.processor, f.fiservProject, f.processorProfileId, f.processorConfig, f.heartbeatIntervalMin).any { it != null }
         if (hasMore) applyUpdate(u, reload(id), f.copy(sn = null, organizationId = null, model = null, environment = null, purchaseOrder = null, notes = null))
         audit.write(u.id, orgId, "TERMINAL_CREATE", "TERMINAL", id.toString(), newValue = reload(id).snapshot(), ip = ip)
-        return terminals.detail(u, id)
+        return id
     }
 
     // ---------- редакция ----------
 
-    @Transactional
-    fun update(u: WebUser, id: Long, f: TerminalForm, ip: String?): TerminalDetail {
+    fun updateCore(u: WebUser, id: Long, f: TerminalForm, ip: String?) {
         val before = load(u, id)
         if (f.sn != null && f.sn.trim() != before.sn) throw badRequest("The serial number cannot change – it identifies the device")
         if (before.status == TerminalStatus.RETIRED) throw badRequest("A retired terminal cannot be changed")
         applyUpdate(u, before, f)
         val after = reload(id)
         audit.write(u.id, after.orgId, "TERMINAL_UPDATE", "TERMINAL", id.toString(), before.snapshot(), after.snapshot(), ip = ip)
-        return terminals.detail(u, id)
     }
 
     private fun applyUpdate(u: WebUser, before: Row, f: TerminalForm) {
@@ -221,8 +236,7 @@ class TerminalAdminService(
 
     // ---------- тайни (само запис) ----------
 
-    @Transactional
-    fun setSecret(u: WebUser, id: Long, kind: String, value: String, ip: String?): TerminalDetail {
+    fun setSecretCore(u: WebUser, id: Long, kind: String, value: String, ip: String?) {
         val t = load(u, id)
         val k = SecretKind.of(kind.uppercase()) ?: throw badRequest("Unknown secret $kind")
         val v = value.trim()
@@ -235,7 +249,6 @@ class TerminalAdminService(
             """,
         ).param("t", id).param("k", k.name).param("v", cipher.encrypt(v)).update()
         audit.write(u.id, t.orgId, "TERMINAL_SECRET_SET", "TERMINAL", id.toString(), newValue = mapOf("sn" to t.sn, "kind" to k.name), ip = ip)
-        return terminals.detail(u, id)
     }
 
     @Transactional

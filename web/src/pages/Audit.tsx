@@ -42,6 +42,9 @@ const ACTIONS = [
   'PROFILE_CREATE',
   'PROFILE_UPDATE',
   'PROFILE_COPY',
+  'IMPORT_CHECK',
+  'IMPORT_APPLY',
+  'IMPORT_CANCEL',
 ]
 
 export default function Audit() {
@@ -87,6 +90,7 @@ export default function Audit() {
             <option>MERCHANT</option>
             <option>LOCATION</option>
             <option>PROFILE</option>
+            <option>IMPORT</option>
             <option>USER</option>
           </select>
         </label>

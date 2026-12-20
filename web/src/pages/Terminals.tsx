@@ -93,11 +93,14 @@ export default function Terminals() {
       <header className="page-head">
         <h1>{t('nav.terminals')}</h1>
         {data && <span className="muted">{data.total} total</span>}
-        {can('TERMINALS_MANAGE') && (
-          <button className="primary" onClick={() => setCreating(true)}>
-            Add terminal
-          </button>
-        )}
+        <div className="actions">
+          {can('IMPORTS') && <button onClick={() => navigate('/imports/new?type=TERMINALS_STOCK')}>Import CSV</button>}
+          {can('TERMINALS_MANAGE') && (
+            <button className="primary" onClick={() => setCreating(true)}>
+              Add terminal
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="filters">

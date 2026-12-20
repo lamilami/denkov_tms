@@ -15,6 +15,10 @@ spring:
   threads:
     virtual:
       enabled: true   # сваляне на големи файлове без да се заемат платформени нишки
+  servlet:
+    multipart:
+      max-file-size: 5MB      # CSV импорт (до 5 000 реда)
+      max-request-size: 6MB
 
 server:
   port: 8080

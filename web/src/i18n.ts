@@ -4,6 +4,7 @@ const en = {
   'nav.terminals': 'Terminals',
   'nav.merchants': 'Merchants',
   'nav.profiles': 'Processor profiles',
+  'nav.imports': 'Imports',
   'nav.audit': 'Audit log',
   'nav.users': 'Administration',
   'auth.signIn': 'Sign in',

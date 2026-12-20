@@ -27,6 +27,21 @@ export async function api<T>(path: string, method: Method = 'GET', body?: unknow
     credentials: 'same-origin',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
+  return handle<T>(res, path)
+}
+
+/** Качване на файл (multipart). Content-Type с boundary го слага браузърът. */
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'X-XSRF-TOKEN': csrfToken() },
+    credentials: 'same-origin',
+    body: form,
+  })
+  return handle<T>(res, path)
+}
+
+async function handle<T>(res: Response, path: string): Promise<T> {
   const text = await res.text()
   const data = text ? safeJson(text) : null
   if (!res.ok) {
@@ -75,6 +90,7 @@ export type Permission =
   | 'TERMINALS_MANAGE'
   | 'SECRETS_MANAGE'
   | 'TERMINAL_SWAP'
+  | 'IMPORTS'
 
 export interface Organization {
   id: number
@@ -287,4 +303,52 @@ export interface AuditRow {
   newValue: unknown
   reason: string | null
   sourceIp: string | null
+}
+
+// ---------- CSV импорт ----------
+
+export type ImportType = 'MERCHANTS' | 'TERMINALS_STOCK' | 'TERMINALS_ASSIGN'
+export type ImportStatus = 'VALIDATED' | 'APPLYING' | 'APPLIED' | 'CANCELLED' | 'EXPIRED'
+export type ImportRowStatus = 'OK' | 'ERROR' | 'APPLIED' | 'FAILED' | 'SKIPPED'
+
+export interface ImportColumn {
+  name: string
+  required: boolean
+  description: string
+  aliases: string[]
+}
+
+export interface ImportTypeInfo {
+  type: ImportType
+  label: string
+  description: string
+  columns: ImportColumn[]
+  dynamicColumns: string | null
+}
+
+export interface ImportRow {
+  line: number
+  status: ImportRowStatus
+  item: string | null
+  action: string | null
+  message: string | null
+}
+
+export interface ImportJob {
+  id: number
+  type: ImportType
+  organization: Organization
+  fileName: string
+  status: ImportStatus
+  total: number
+  valid: number
+  errors: number
+  applied: number
+  failed: number
+  createdAt: string
+  createdBy: string
+  finishedAt: string | null
+  finishedBy: string | null
+  hasSecrets: boolean
+  rows: ImportRow[] | null
 }
