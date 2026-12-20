@@ -289,3 +289,142 @@ class AuditController(private val jdbc: JdbcClient, private val current: Current
         return Page(rows.map { it.second }, rows.firstOrNull()?.first ?: 0, p, s)
     }
 }
+
+// ---------- Организации (Администрация) ----------
+
+data class OrganizationView(
+    val id: Long,
+    val name: String,
+    val type: String,
+    val contactName: String?,
+    val contactPhone: String?,
+    val contactEmail: String?,
+    val address: String?,
+    val notes: String?,
+    val enabled: Boolean,
+    val users: Int,
+    val merchants: Int,
+    val terminals: Int,
+    val createdAt: OffsetDateTime,
+)
+
+/** null = без промяна; празен текст = изтриване. Типът е винаги DISTRIBUTOR – Datecs съществува от началото. */
+data class OrganizationForm(
+    val name: String? = null,
+    val contactName: String? = null,
+    val contactPhone: String? = null,
+    val contactEmail: String? = null,
+    val address: String? = null,
+    val notes: String? = null,
+    val enabled: Boolean? = null,
+)
+
+@Service
+class OrganizationAdminService(private val jdbc: JdbcClient, private val audit: AuditWriter) {
+
+    fun list(): List<OrganizationView> = jdbc.sql("$SELECT ORDER BY o.type, lower(o.name)").query { rs, _ -> map(rs) }.list()
+
+    fun get(id: Long): OrganizationView = jdbc.sql("$SELECT WHERE o.id = :id").param("id", id).query { rs, _ -> map(rs) }
+        .optional().orElseThrow { notFound("Organization not found") }
+
+    @Transactional
+    fun create(admin: WebUser, f: OrganizationForm, ip: String?): OrganizationView {
+        val name = name(f.name)
+        unique(name, null)
+        val id = jdbc.sql(
+            """
+            INSERT INTO organization (name, type, contact_name, contact_phone, contact_email, address, notes)
+            VALUES (:n, 'DISTRIBUTOR', :cn, :cp, :ce, :a, :notes) RETURNING id
+            """,
+        ).param("n", name).bindContacts(f, null).query(Long::class.java).single()
+        val created = get(id)
+        audit.write(admin.id, id, "ORGANIZATION_CREATE", "ORGANIZATION", id.toString(), newValue = snapshot(created), ip = ip)
+        return created
+    }
+
+    @Transactional
+    fun update(admin: WebUser, id: Long, f: OrganizationForm, ip: String?): OrganizationView {
+        val before = get(id)
+        val name = if (f.name != null) name(f.name) else before.name
+        unique(name, id)
+        val enabled = f.enabled ?: before.enabled
+        if (!enabled && before.type == "DATECS") throw badRequest("The Datecs organization cannot be disabled")
+        if (!enabled && id == admin.organizationId) throw badRequest("You cannot disable your own organization")
+        jdbc.sql(
+            """
+            UPDATE organization SET name = :n, contact_name = :cn, contact_phone = :cp, contact_email = :ce, address = :a,
+                   notes = :notes, enabled = :en, updated_at = now()
+            WHERE id = :id
+            """,
+        ).param("id", id).param("n", name).param("en", enabled).bindContacts(f, before).update()
+        val after = get(id)
+        audit.write(admin.id, id, "ORGANIZATION_UPDATE", "ORGANIZATION", id.toString(), snapshot(before), snapshot(after), ip = ip)
+        return after
+    }
+
+    private fun JdbcClient.StatementSpec.bindContacts(f: OrganizationForm, before: OrganizationView?): JdbcClient.StatementSpec {
+        val email = text(f.contactEmail, before?.contactEmail, 120)
+        if (email != null && !EMAIL.matches(email)) throw badRequest("Invalid e-mail address")
+        return param("cn", text(f.contactName, before?.contactName, 100), Types.VARCHAR)
+            .param("cp", text(f.contactPhone, before?.contactPhone, 40), Types.VARCHAR)
+            .param("ce", email, Types.VARCHAR)
+            .param("a", text(f.address, before?.address, 300), Types.VARCHAR)
+            .param("notes", text(f.notes, before?.notes, 2000), Types.VARCHAR)
+    }
+
+    private fun name(v: String?): String {
+        val n = v?.trim().orEmpty()
+        if (n.length < 2 || n.length > 100) throw badRequest("Name: 2–100 characters")
+        return n
+    }
+
+    private fun unique(name: String, exceptId: Long?) {
+        val exists = jdbc.sql("SELECT 1 FROM organization WHERE lower(name) = lower(:n) AND id <> :id")
+            .param("n", name).param("id", exceptId ?: -1).query(Int::class.java).optional().isPresent
+        if (exists) throw badRequest("An organization named $name already exists")
+    }
+
+    private fun text(new: String?, old: String?, max: Int): String? {
+        val v = if (new != null) new.trim().ifEmpty { null } else old
+        if (v != null && v.length > max) throw badRequest("Value '${v.take(20)}…' is longer than $max characters")
+        return v
+    }
+
+    private fun snapshot(o: OrganizationView) = mapOf(
+        "name" to o.name, "type" to o.type, "contactName" to o.contactName, "contactPhone" to o.contactPhone,
+        "contactEmail" to o.contactEmail, "address" to o.address, "notes" to o.notes, "enabled" to o.enabled,
+    )
+
+    private fun map(rs: java.sql.ResultSet) = OrganizationView(
+        rs.getLong("id"), rs.getString("name"), rs.getString("type"), rs.getString("contact_name"), rs.getString("contact_phone"),
+        rs.getString("contact_email"), rs.getString("address"), rs.getString("notes"), rs.getBoolean("enabled"),
+        rs.getInt("users"), rs.getInt("merchants"), rs.getInt("terminals"), rs.getObject("created_at", OffsetDateTime::class.java),
+    )
+
+    private companion object {
+        val EMAIL = Regex("""^[^@\s]+@[^@\s]+\.[^@\s]+$""")
+        const val SELECT = """
+            SELECT o.*,
+                   (SELECT count(*) FROM app_user u WHERE u.organization_id = o.id) AS users,
+                   (SELECT count(*) FROM merchant m WHERE m.organization_id = o.id) AS merchants,
+                   (SELECT count(*) FROM terminal t WHERE t.organization_id = o.id) AS terminals
+            FROM organization o
+        """
+    }
+}
+
+@RestController
+@RequestMapping("/api/admin/organizations")
+class OrganizationAdminController(private val orgs: OrganizationAdminService, private val current: CurrentUser) {
+
+    @GetMapping
+    fun list(): List<OrganizationView> = current.require(Permission.ORGANIZATIONS_MANAGE).let { orgs.list() }
+
+    @PostMapping
+    fun create(@RequestBody f: OrganizationForm, http: HttpServletRequest) =
+        orgs.create(current.require(Permission.ORGANIZATIONS_MANAGE), f, http.remoteAddr)
+
+    @PatchMapping("/{id}")
+    fun update(@PathVariable id: Long, @RequestBody f: OrganizationForm, http: HttpServletRequest) =
+        orgs.update(current.require(Permission.ORGANIZATIONS_MANAGE), id, f, http.remoteAddr)
+}

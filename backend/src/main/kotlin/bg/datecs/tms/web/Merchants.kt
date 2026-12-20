@@ -43,7 +43,15 @@ data class MerchantForm(
     val merchantType: String? = null,
     val qsrLimit: BigDecimal? = null,
     val notes: String? = null,
+    /**
+     * Адрес и бон. При създаване отиват в първата локация (създава се заедно с мърчанта); при редакция – в
+     * единствената му локация. Мърчант с 2+ локации се редактира по локации.
+     */
+    val address: LocationForm? = null,
 )
+
+/** Името на първата локация, когато не е зададено. При един обект порталът не показва локацията. */
+const val DEFAULT_LOCATION = "Main"
 
 data class LocationForm(
     val name: String? = null,
@@ -202,8 +210,9 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
             VALUES (:o, :mid, :name, :phone, :mcc, :cur, :cty, :type, :qsr, :notes) RETURNING id
             """,
         ).param("o", orgId).bindMerchant(v).query(Long::class.java).single()
-        val created = get(u, id)
-        audit.write(u.id, orgId, "MERCHANT_CREATE", "MERCHANT", id.toString(), newValue = snapshot(created), ip = ip)
+        audit.write(u.id, orgId, "MERCHANT_CREATE", "MERCHANT", id.toString(), newValue = snapshot(get(u, id)), ip = ip)
+        // Първата локация – заедно с мърчанта, с адреса и бона от формуляра.
+        addLocationCore(u, id, (f.address ?: LocationForm()).let { it.copy(name = it.name?.trim()?.ifEmpty { null } ?: DEFAULT_LOCATION) }, ip)
         return id
     }
 
@@ -221,6 +230,16 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
         ).param("id", id).bindMerchant(v).update()
         val after = get(u, id)
         audit.write(u.id, before.organization.id, "MERCHANT_UPDATE", "MERCHANT", id.toString(), snapshot(before), snapshot(after), ip = ip)
+        f.address?.let { updateSingleLocation(u, after, it, ip) }
+    }
+
+    /** Адресът на мърчант с един обект е адресът на единствената му локация. */
+    fun updateSingleLocation(u: WebUser, m: MerchantView, address: LocationForm, ip: String?) {
+        when (m.locations.size) {
+            0 -> addLocationCore(u, m.id, address.copy(name = address.name ?: DEFAULT_LOCATION), ip)
+            1 -> updateLocationCore(u, m.locations[0].id, address.copy(name = null), ip)
+            else -> throw badRequest("The merchant has ${m.locations.size} locations – change the address of each location")
+        }
     }
 
     fun addLocationCore(u: WebUser, merchantId: Long, f: LocationForm, ip: String?): Long {
@@ -241,6 +260,7 @@ class MerchantService(private val jdbc: JdbcClient, private val audit: AuditWrit
     fun updateLocationCore(u: WebUser, locationId: Long, f: LocationForm, ip: String?): Long {
         val (merchantId, m, before) = location(u, locationId)
         val v = validate(f, before)
+        if (v == before.toForm()) return merchantId // без промяна – без запис в одита
         uniqueLocation(merchantId, v.name!!, locationId)
         jdbc.sql(
             """

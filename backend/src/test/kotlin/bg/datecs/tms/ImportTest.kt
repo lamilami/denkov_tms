@@ -99,7 +99,7 @@ class ImportTest : WebTestBase() {
             "M3,,,,,\n"
         val j = job(s, "MERCHANTS", csv)
         val r = rows(j)
-        assertThat(r[2]!!["action"].asText()).isEqualTo("Create merchant; Add location Main")
+        assertThat(r[2]!!["action"].asText()).isEqualTo("Create merchant with location Main")
         assertThat(r[3]!!["action"].asText()).isEqualTo("Add location Second, Store")
         assertThat(r[4]!!["message"].asText()).contains("MCC")
         assertThat(r[5]!!["message"].asText()).contains("Name is required")
@@ -118,7 +118,6 @@ class ImportTest : WebTestBase() {
         user("mm", "MERCHANT_MANAGER", dist)
         val s = login("mm")
         val m = json(post(s, "/api/merchants", """{"mid":"555000333","name":"Cafe"}"""))
-        post(s, "/api/merchants/${m["id"].asLong()}/locations", """{"name":"Main"}""")
         for (sn in listOf("S0000001", "S0000002")) {
             id("INSERT INTO terminal (sn, organization_id, model, status) VALUES ('$sn', $dist, 'DX8000', 'IN_STOCK') RETURNING id")
         }

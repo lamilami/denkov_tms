@@ -5,6 +5,7 @@ import { ErrorBox, Field } from '../components/Common'
 import Modal from '../components/Modal'
 import { fmtDate } from '../format'
 import { ROLE_LABELS, t } from '../i18n'
+import { AdminTabs } from './Organizations'
 
 type Dialog = null | { kind: 'create' } | { kind: 'edit'; user: UserRow } | { kind: 'password'; user: UserRow } | { kind: 'totp'; user: UserRow }
 
@@ -43,11 +44,12 @@ export default function Users() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>Users</h1>
+        <h1>Administration</h1>
         <button className="primary" onClick={() => setDialog({ kind: 'create' })}>
           New user
         </button>
       </header>
+      <AdminTabs />
       <ErrorBox error={error} />
       <div className="table-wrap">
         <table className="grid">

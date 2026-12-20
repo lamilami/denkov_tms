@@ -32,17 +32,21 @@ class MerchantProfileTest : WebTestBase() {
         assertThat(post(s, "/api/merchants", """{"organizationId":$orgId,"mid":"111","name":"X"}""").response.status).isEqualTo(403)
         assertThat(post(s, "/api/merchants", """{"mid":"bad mid!","name":"X"}""").response.status).isEqualTo(400)
         assertThat(post(s, "/api/merchants", """{"mid":"555000111","name":"Cafe","mcc":"58"}""").response.status).isEqualTo(400)
-        val created = post(s, "/api/merchants", """{"mid":"555000111","name":"Cafe","mcc":"5814","currencyCode":"840","qsrLimit":25.5,"notes":"VIP"}""")
+        // Адресът и бонът са на първата (скрита) локация, която се създава заедно с мърчанта.
+        assertThat(post(s, "/api/merchants", """{"mid":"555000111","name":"Cafe","address":{"timezone":"Mars/Base"}}""").response.status).isEqualTo(400)
+        val created = post(
+            s, "/api/merchants",
+            """{"mid":"555000111","name":"Cafe","mcc":"5814","currencyCode":"840","qsrLimit":25.5,"notes":"VIP",
+                "address":{"city":"Austin","timezone":"America/Chicago","receiptLine1":"Thanks"}}""",
+        )
         assertThat(created.response.status).isEqualTo(200)
         val m = json(created)
         assertThat(m["organization"]["id"].asLong()).isEqualTo(dist)
         assertThat(m["notes"].asText()).isEqualTo("VIP")
+        assertThat(m["locations"].map { it["name"].asText() + "/" + it["city"].asText() }).containsExactly("Main/Austin")
         val mid = m["id"].asLong()
+        val loc = m["locations"][0]["id"].asLong()
         assertThat(post(s, "/api/merchants", """{"mid":"555000111","name":"Dup"}""").response.status).isEqualTo(400)
-
-        assertThat(post(s, "/api/merchants/$mid/locations", """{"name":"Main","timezone":"Mars/Base"}""").response.status).isEqualTo(400)
-        val withLoc = json(post(s, "/api/merchants/$mid/locations", """{"name":"Main","city":"Austin","timezone":"America/Chicago","receiptLine1":"Thanks"}"""))
-        val loc = withLoc["locations"][0]["id"].asLong()
 
         // Терминалът без локация е NYAS; кандидат за свързване е само терминалът на същата организация.
         assertThat(checkVer("DIST0001")["retCode"].asText()).isEqualTo("NYAS")
@@ -53,19 +57,27 @@ class MerchantProfileTest : WebTestBase() {
         assertThat(checkVer("DIST0001")["retCode"].asText()).isNotEqualTo("NYAS")
         assertThat(post(s, "/api/locations/$loc/terminals", """{"terminalIds":[$distTerminal]}""").response.status).isEqualTo(400)
 
-        val edited = json(patch(s, "/api/merchants/$mid", """{"name":"Corner Cafe","phone":""}"""))
+        val edited = json(patch(s, "/api/merchants/$mid", """{"name":"Corner Cafe","phone":"","address":{"city":"Dallas"}}"""))
         assertThat(edited["name"].asText()).isEqualTo("Corner Cafe")
         assertThat(edited["mcc"].asText()).isEqualTo("5814")
         assertThat(edited["phone"].isNull).isTrue()
+        assertThat(edited["locations"][0]["city"].asText()).isEqualTo("Dallas")
+        assertThat(edited["locations"][0]["timezone"].asText()).isEqualTo("America/Chicago")
         assertThat(patch(s, "/api/merchants/$mid", """{"organizationId":$orgId}""").response.status).isEqualTo(400)
+        // Със 2+ локации адресът се сменя по локации, не през мърчанта.
+        assertThat(post(s, "/api/merchants/$mid/locations", """{"name":"Second","timezone":"Mars/Base"}""").response.status).isEqualTo(400)
+        assertThat(json(post(s, "/api/merchants/$mid/locations", """{"name":"Second"}"""))["locations"].size()).isEqualTo(2)
+        assertThat(patch(s, "/api/merchants/$mid", """{"address":{"city":"Austin"}}""").response.status).isEqualTo(400)
+        assertThat(json(get(s, "/api/terminals/$distTerminal"))["merchant"]["locationCount"].asInt()).isEqualTo(2)
 
         val unlinked = json(delete(s, "/api/locations/$loc/terminals/$distTerminal"))
-        assertThat(unlinked["locations"][0]["terminals"].size()).isEqualTo(0)
+        assertThat(unlinked["locations"].sumOf { it["terminals"].size() }).isEqualTo(0)
         assertThat(checkVer("DIST0001")["retCode"].asText()).isEqualTo("NYAS")
 
-        for (a in listOf("MERCHANT_CREATE", "MERCHANT_UPDATE", "LOCATION_CREATE", "TERMINAL_LINK", "TERMINAL_UNLINK")) {
+        for (a in listOf("MERCHANT_CREATE", "MERCHANT_UPDATE", "LOCATION_UPDATE", "TERMINAL_LINK", "TERMINAL_UNLINK")) {
             assertThat(auditCount(a)).`as`(a).isEqualTo(1)
         }
+        assertThat(auditCount("LOCATION_CREATE")).isEqualTo(2) // Main с мърчанта + Second
     }
 
     @Test

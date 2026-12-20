@@ -14,6 +14,7 @@ import ProfileDetailPage from './pages/ProfileDetail'
 import Imports from './pages/Imports'
 import ImportNew from './pages/ImportNew'
 import ImportDetail from './pages/ImportDetail'
+import Organizations from './pages/Organizations'
 import { t } from './i18n'
 
 export default function App() {
@@ -46,6 +47,7 @@ export default function App() {
         {can('IMPORTS') && <Route path="/imports/new" element={<ImportNew />} />}
         {can('IMPORTS') && <Route path="/imports/:id" element={<ImportDetail />} />}
         {can('USERS_MANAGE') && <Route path="/users" element={<Users />} />}
+        {can('ORGANIZATIONS_MANAGE') && <Route path="/organizations" element={<Organizations />} />}
         {can('AUDIT_VIEW') && <Route path="/audit" element={<Audit />} />}
         <Route path="*" element={<Navigate to={home} replace />} />
       </Routes>

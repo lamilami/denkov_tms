@@ -308,7 +308,9 @@ class AuthService(
 
     private fun query(where: String, v: Any): Account? = jdbc.sql(
         """
-        SELECT id, username, password_hash, role, organization_id, enabled, locked_until, totp_secret_encrypted, totp_last_step
+        SELECT id, username, password_hash, role, organization_id,
+               enabled AND (SELECT o.enabled FROM organization o WHERE o.id = organization_id) AS enabled,
+               locked_until, totp_secret_encrypted, totp_last_step
         FROM app_user WHERE $where
         """,
     ).param("v", v).query { rs, _ ->

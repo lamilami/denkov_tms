@@ -78,6 +78,7 @@ export const ROLES: Role[] = ['ADMIN', 'FILE_OPERATOR', 'SUPPORT', 'MERCHANT_MAN
 
 export type Permission =
   | 'USERS_MANAGE'
+  | 'ORGANIZATIONS_MANAGE'
   | 'AUDIT_VIEW'
   | 'TERMINALS_VIEW'
   | 'TERMINAL_BLOCK'
@@ -351,4 +352,22 @@ export interface ImportJob {
   finishedBy: string | null
   hasSecrets: boolean
   rows: ImportRow[] | null
+}
+
+// ---------- Организации (Администрация) ----------
+
+export interface OrganizationAdmin {
+  id: number
+  name: string
+  type: 'DATECS' | 'DISTRIBUTOR'
+  contactName: string | null
+  contactPhone: string | null
+  contactEmail: string | null
+  address: string | null
+  notes: string | null
+  enabled: boolean
+  users: number
+  merchants: number
+  terminals: number
+  createdAt: string
 }

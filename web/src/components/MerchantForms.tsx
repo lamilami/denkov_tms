@@ -43,10 +43,23 @@ export function MerchantDialog({
     qsrLimit: merchant?.qsrLimit != null ? String(merchant.qsrLimit) : '',
     notes: merchant?.notes ?? '',
   })
+  // Мърчант с един обект: адресът и бонът са в същия формуляр (локацията не се показва отделно).
+  const single = !merchant || merchant.locations.length <= 1
+  const loc0 = merchant?.locations[0]
+  const [addr, setAddr] = useState<AddressDraft>({
+    address: loc0?.address ?? '',
+    city: loc0?.city ?? '',
+    state: loc0?.state ?? '',
+    postalCode: loc0?.postalCode ?? '',
+    timezone: loc0?.timezone ?? '',
+    receiptLine1: loc0?.receiptLine1 ?? '',
+    receiptLine2: loc0?.receiptLine2 ?? '',
+  })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (k: keyof MerchantDraft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
     setD({ ...d, [k]: e.target.value })
+  const setA = (k: keyof AddressDraft) => (e: React.ChangeEvent<HTMLInputElement>) => setAddr({ ...addr, [k]: e.target.value })
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -58,7 +71,12 @@ export function MerchantDialog({
       setBusy(false)
       return
     }
-    const body = { ...d, qsrLimit: qsr, organizationId: merchant ? undefined : d.organizationId || undefined }
+    const body = {
+      ...d,
+      qsrLimit: qsr,
+      organizationId: merchant ? undefined : d.organizationId || undefined,
+      address: single ? addr : undefined,
+    }
     try {
       const saved = merchant
         ? await api<Merchant>(`/merchants/${merchant.id}`, 'PATCH', body)
@@ -111,8 +129,41 @@ export function MerchantDialog({
           </Field>
         </div>
         <Field label="Notes">
-          <textarea value={d.notes} onChange={set('notes')} rows={3} />
+          <textarea value={d.notes} onChange={set('notes')} rows={2} />
         </Field>
+        <h3>Address and receipt</h3>
+        {single ? (
+          <div className="form-grid">
+            <Field label="Address">
+              <input value={addr.address} onChange={setA('address')} />
+            </Field>
+            <Field label="City">
+              <input value={addr.city} onChange={setA('city')} />
+            </Field>
+            <Field label="State / province">
+              <input value={addr.state} onChange={setA('state')} />
+            </Field>
+            <Field label="Postal code">
+              <input value={addr.postalCode} onChange={setA('postalCode')} />
+            </Field>
+            <Field label="Time zone" hint="IANA name, e.g. America/Denver">
+              <input value={addr.timezone} onChange={setA('timezone')} list="tz-list-merchant" />
+              <datalist id="tz-list-merchant">
+                {TIMEZONES.map((z) => (
+                  <option key={z} value={z} />
+                ))}
+              </datalist>
+            </Field>
+            <Field label="Receipt line 1">
+              <input value={addr.receiptLine1} onChange={setA('receiptLine1')} maxLength={64} />
+            </Field>
+            <Field label="Receipt line 2">
+              <input value={addr.receiptLine2} onChange={setA('receiptLine2')} maxLength={64} />
+            </Field>
+          </div>
+        ) : (
+          <p className="muted small">This merchant has {merchant?.locations.length} locations – edit the address and receipt of each location.</p>
+        )}
         <ErrorBox error={error} />
         <div className="actions">
           <button type="button" onClick={onClose}>
@@ -126,6 +177,8 @@ export function MerchantDialog({
     </Modal>
   )
 }
+
+type AddressDraft = Record<'address' | 'city' | 'state' | 'postalCode' | 'timezone' | 'receiptLine1' | 'receiptLine2', string>
 
 type LocationDraft = Record<'name' | 'address' | 'city' | 'state' | 'postalCode' | 'timezone' | 'receiptLine1' | 'receiptLine2', string>
 

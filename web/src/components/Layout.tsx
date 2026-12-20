@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { Brand } from '../App'
 import { ROLE_LABELS, t } from '../i18n'
@@ -8,6 +8,7 @@ import ChangePassword from '../pages/ChangePassword'
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { me, can, signOut } = useAuth()
+  const { pathname } = useLocation()
   const [changing, setChanging] = useState(false)
   if (!me) return null
 
@@ -21,7 +22,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           {can('PROFILES_VIEW') && <NavLink to="/profiles">{t('nav.profiles')}</NavLink>}
           {can('IMPORTS') && <NavLink to="/imports">{t('nav.imports')}</NavLink>}
           {can('AUDIT_VIEW') && <NavLink to="/audit">{t('nav.audit')}</NavLink>}
-          {can('USERS_MANAGE') && <NavLink to="/users">{t('nav.users')}</NavLink>}
+          {can('USERS_MANAGE') && (
+            <NavLink to="/users" className={({ isActive }) => (isActive || pathname.startsWith('/organizations') ? 'active' : '')}>
+              {t('nav.users')}
+            </NavLink>
+          )}
         </nav>
         <div className="sidebar-foot">
           <div className="who">

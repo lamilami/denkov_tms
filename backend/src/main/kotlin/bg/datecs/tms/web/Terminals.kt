@@ -160,7 +160,8 @@ class TerminalWebService(
                    t.organization_id, o.name AS org, o.type AS org_type, $PROCESSOR AS processor,
                    COALESCE(t.fiserv_project, p.fiserv_project) AS fiserv_project, p.name AS profile, t.processor_config::text AS config,
                    t.processor_profile_id, t.environment, t.purchase_order, t.notes, t.location_id,
-                   m.id AS merchant_id, m.mid, m.name AS merchant, m.phone, m.mcc, l.name AS location, l.address, l.city, l.state, l.postal_code
+                   m.id AS merchant_id, m.mid, m.name AS merchant, m.phone, m.mcc, l.name AS location, l.address, l.city, l.state, l.postal_code,
+                   (SELECT count(*) FROM location lx WHERE lx.merchant_id = m.id) AS merchant_locations
             $FROM
             WHERE t.id = :id
             """,
@@ -268,7 +269,7 @@ class TerminalWebService(
             mapOf(
                 "id" to getLong("merchant_id"), "mid" to it, "name" to getString("merchant"), "phone" to getString("phone"), "mcc" to getString("mcc"),
                 "location" to getString("location"), "address" to getString("address"), "city" to getString("city"),
-                "state" to getString("state"), "postalCode" to getString("postal_code"),
+                "state" to getString("state"), "postalCode" to getString("postal_code"), "locationCount" to getInt("merchant_locations"),
             )
         },
         getObject("processor_profile_id") as Long?, getString("environment"), getString("purchase_order"), getString("notes"),

@@ -60,7 +60,7 @@ class TerminalAdminTest : WebTestBase() {
         user("mm", "MERCHANT_MANAGER", dist)
         val s = login("mm")
         val merchant = json(post(s, "/api/merchants", """{"mid":"555000222","name":"Cafe"}"""))
-        val loc = json(post(s, "/api/merchants/${merchant["id"].asLong()}/locations", """{"name":"Main"}"""))["locations"][0]["id"].asLong()
+        val loc = merchant["locations"][0]["id"].asLong() // създава се заедно с мърчанта
 
         assertThat(post(s, "/api/terminals", """{"sn":"x"}""").response.status).isEqualTo(400)
         val created = post(s, "/api/terminals", """{"sn":"NEW00001","model":"DX8000","purchaseOrder":"PO-77"}""")

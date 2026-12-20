@@ -47,6 +47,8 @@ export default function MerchantDetailPage() {
   if (!m) return <div className="page muted">{t('common.loading')}</div>
 
   const terminalCount = m.locations.reduce((n, l) => n + l.terminals.length, 0)
+  // Един обект: локацията не се показва – адресът е в картата на мърчанта, терминалите – директно под нея.
+  const single = m.locations.length === 1
 
   return (
     <div className="page">
@@ -59,7 +61,8 @@ export default function MerchantDetailPage() {
           <div className="subtitle">
             <span className="mono">MID {m.mid}</span>
             <span>
-              {m.organization.name} · {m.locations.length} location{m.locations.length === 1 ? '' : 's'} · {terminalCount} terminal
+              {m.organization.name}
+              {single ? '' : ` · ${m.locations.length} locations`} · {terminalCount} terminal
               {terminalCount === 1 ? '' : 's'}
             </span>
           </div>
@@ -67,8 +70,13 @@ export default function MerchantDetailPage() {
         <div className="actions">
           {manage && <button onClick={() => setDialog({ kind: 'edit' })}>Edit merchant</button>}
           {manage && (
-            <button className="primary" onClick={() => setDialog({ kind: 'location' })}>
-              Add location
+            <button className={single ? '' : 'primary'} onClick={() => setDialog({ kind: 'location' })}>
+              {single ? 'Add another location' : 'Add location'}
+            </button>
+          )}
+          {manage && single && (
+            <button className="primary" onClick={() => setDialog({ kind: 'link', location: m.locations[0] })}>
+              Link terminals
             </button>
           )}
         </div>
@@ -102,6 +110,15 @@ export default function MerchantDetailPage() {
               ['Updated', fmtDate(m.updatedAt)],
             ]}
           />
+          {single && (
+            <KeyValues
+              rows={[
+                ['Address', addressLine(m.locations[0])],
+                ['Time zone', m.locations[0].timezone],
+                ['Receipt', [m.locations[0].receiptLine1, m.locations[0].receiptLine2].filter(Boolean).join(' / ')],
+              ]}
+            />
+          )}
         </div>
         {m.notes && <p className="notes">{m.notes}</p>}
       </section>
@@ -121,28 +138,32 @@ export default function MerchantDetailPage() {
 
       {m.locations.map((l) => (
         <section className="card" key={l.id}>
-          <div className="card-head">
-            <div>
-              <h2>{l.name}</h2>
-              <p className="muted small">
-                {[l.address, l.city, l.state, l.postalCode].filter(Boolean).join(', ') || 'No address'}
-                {l.timezone ? ` · ${l.timezone}` : ''}
-              </p>
-              {(l.receiptLine1 || l.receiptLine2) && (
-                <p className="muted small">Receipt: {[l.receiptLine1, l.receiptLine2].filter(Boolean).join(' / ')}</p>
+          {single ? (
+            <h2>Terminals</h2>
+          ) : (
+            <div className="card-head">
+              <div>
+                <h2>{l.name}</h2>
+                <p className="muted small">
+                  {addressLine(l) || 'No address'}
+                  {l.timezone ? ` · ${l.timezone}` : ''}
+                </p>
+                {(l.receiptLine1 || l.receiptLine2) && (
+                  <p className="muted small">Receipt: {[l.receiptLine1, l.receiptLine2].filter(Boolean).join(' / ')}</p>
+                )}
+              </div>
+              {manage && (
+                <div className="actions">
+                  <button onClick={() => setDialog({ kind: 'location', location: l })}>Edit</button>
+                  <button className="primary" onClick={() => setDialog({ kind: 'link', location: l })}>
+                    Link terminals
+                  </button>
+                </div>
               )}
             </div>
-            {manage && (
-              <div className="actions">
-                <button onClick={() => setDialog({ kind: 'location', location: l })}>Edit</button>
-                <button className="primary" onClick={() => setDialog({ kind: 'link', location: l })}>
-                  Link terminals
-                </button>
-              </div>
-            )}
-          </div>
+          )}
           {l.terminals.length === 0 ? (
-            <p className="muted">No terminals at this location.</p>
+            <p className="muted">{single ? 'No terminals yet – use Link terminals to give terminals from stock to this merchant.' : 'No terminals at this location.'}</p>
           ) : (
             <div className="table-wrap">
               <table className="grid clickable">
@@ -204,6 +225,10 @@ export default function MerchantDetailPage() {
       )}
     </div>
   )
+}
+
+function addressLine(l: Location): string {
+  return [l.address, l.city, l.state, l.postalCode].filter(Boolean).join(', ')
 }
 
 function LinkDialog({

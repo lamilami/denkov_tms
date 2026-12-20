@@ -151,7 +151,8 @@ export default function TerminalDetailPage() {
                   'Name',
                   can('MERCHANTS_VIEW') && d.merchant.id ? <Link to={`/merchants/${d.merchant.id}`}>{d.merchant.name}</Link> : d.merchant.name,
                 ],
-                ['Location', d.merchant.location],
+                // Локацията се показва само при мърчант с няколко обекта.
+                ...(Number(d.merchant.locationCount ?? 0) > 1 ? ([['Location', d.merchant.location]] as [string, string | null][]) : []),
                 ['Address', [d.merchant.address, d.merchant.city, d.merchant.state, d.merchant.postalCode].filter(Boolean).join(', ')],
                 ['Phone', d.merchant.phone],
                 ['MCC', d.merchant.mcc],

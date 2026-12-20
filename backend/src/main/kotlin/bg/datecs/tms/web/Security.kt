@@ -41,6 +41,8 @@ enum class Role { ADMIN, FILE_OPERATOR, SUPPORT, MERCHANT_MANAGER, VIEWER }
  */
 enum class Permission(vararg val roles: Role) {
     USERS_MANAGE(Role.ADMIN),
+    /** Организации (Datecs и дистрибутори): нова, редакция, спиране. */
+    ORGANIZATIONS_MANAGE(Role.ADMIN),
     AUDIT_VIEW(Role.ADMIN, Role.VIEWER),
     TERMINALS_VIEW(Role.ADMIN, Role.FILE_OPERATOR, Role.SUPPORT, Role.MERCHANT_MANAGER, Role.VIEWER),
     TERMINAL_BLOCK(Role.ADMIN, Role.SUPPORT),
@@ -129,7 +131,7 @@ class CurrentUser(private val jdbc: JdbcClient) {
         """
         SELECT u.id, u.username, u.role, u.organization_id, o.name, o.type, u.must_change_password
         FROM app_user u JOIN organization o ON o.id = u.organization_id
-        WHERE u.id = :id AND u.enabled AND (u.locked_until IS NULL OR u.locked_until < now())
+        WHERE u.id = :id AND u.enabled AND o.enabled AND (u.locked_until IS NULL OR u.locked_until < now())
         """,
     ).param("id", userId).query { rs, _ ->
         WebUser(

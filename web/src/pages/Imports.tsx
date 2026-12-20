@@ -7,7 +7,7 @@ import { fmtDate } from '../format'
 const PAGE_SIZE = 50
 
 export const IMPORT_TYPE_LABELS: Record<ImportType, string> = {
-  MERCHANTS: 'Merchants and locations',
+  MERCHANTS: 'Merchants',
   TERMINALS_STOCK: 'Terminals into stock',
   TERMINALS_ASSIGN: 'Assign terminals to merchants',
 }

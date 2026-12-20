@@ -36,9 +36,9 @@ data class ImportColumn(val name: String, val required: Boolean, val description
 
 enum class ImportType(val label: String, val description: String, val columns: List<ImportColumn>, val dynamicColumns: String? = null) {
     MERCHANTS(
-        "Merchants and locations",
-        "One row per location. A new MID creates the merchant; an existing MID updates it (empty cells keep the current value). " +
-            "A new location name adds the location; an existing one updates it.",
+        "Merchants",
+        "One row per merchant (MID). A new MID creates the merchant with its address; an existing MID updates it " +
+            "(empty cells keep the current value). Only for a merchant with several locations: one row per location with the location column.",
         listOf(
             ImportColumn("mid", true, "Merchant ID from the processor", listOf("merchant_id")),
             ImportColumn("name", false, "Merchant name on the receipt – required for a new merchant", listOf("merchant_name")),
@@ -49,7 +49,7 @@ enum class ImportType(val label: String, val description: String, val columns: L
             ImportColumn("merchant_type", false, "Merchant type"),
             ImportColumn("qsr_limit", false, "No-signature limit, e.g. 25.00", listOf("qsr")),
             ImportColumn("notes", false, "Notes about the merchant"),
-            ImportColumn("location", false, "Location name – required for the address and receipt columns", listOf("location_name")),
+            ImportColumn("location", false, "Only for a merchant with several locations: the location name", listOf("location_name")),
             ImportColumn("address", false, "Street address"),
             ImportColumn("city", false, "City"),
             ImportColumn("state", false, "State or province"),
@@ -348,41 +348,48 @@ class ImportService(
             mid = mid, name = r.v("name"), phone = r.v("phone"), mcc = r.v("mcc"), currencyCode = r.v("currency_code"),
             countryCode = r.v("country_code"), merchantType = r.v("merchant_type"), qsrLimit = qsr, notes = r.v("notes"),
         )
-        val actions = mutableListOf<String>()
-        val existing = jdbc.sql("SELECT id FROM merchant WHERE organization_id = :o AND mid = :mid").param("o", orgId).param("mid", mid)
-            .query(Long::class.java).optional().orElse(null)
-        val merchantId = if (existing == null) {
-            if (form.name == null) throw badRequest("Name is required for a new merchant")
-            actions += "Create merchant"
-            merchants.createCore(u, form.copy(organizationId = orgId), ip)
-        } else {
-            val view = merchants.get(u, existing)
-            if (merchantChanged(view, form)) {
-                merchants.updateCore(u, existing, form, ip)
-                actions += "Update merchant"
-            }
-            existing
-        }
-
         val loc = r.v("location")
         val lf = LocationForm(
             name = loc, address = r.v("address"), city = r.v("city"), state = r.v("state"), postalCode = r.v("postal_code"),
             timezone = r.v("timezone"), receiptLine1 = r.v("receipt_line1"), receiptLine2 = r.v("receipt_line2"),
         )
+        val hasAddress = listOf(lf.address, lf.city, lf.state, lf.postalCode, lf.timezone, lf.receiptLine1, lf.receiptLine2).any { it != null }
+
+        val actions = mutableListOf<String>()
+        val existing = jdbc.sql("SELECT id FROM merchant WHERE organization_id = :o AND mid = :mid").param("o", orgId).param("mid", mid)
+            .query(Long::class.java).optional().orElse(null)
+        if (existing == null) {
+            // Нов мърчант – заедно с първата си локация (по подразбиране „Main“, скрита при един обект).
+            if (form.name == null) throw badRequest("Name is required for a new merchant")
+            merchants.createCore(u, form.copy(organizationId = orgId, address = lf), ip)
+            return if (loc != null) "Create merchant with location $loc" else "Create merchant"
+        }
+
+        val view = merchants.get(u, existing)
+        if (merchantChanged(view, form)) {
+            merchants.updateCore(u, existing, form, ip)
+            actions += "Update merchant"
+        }
         if (loc == null) {
-            if (listOf(lf.address, lf.city, lf.state, lf.postalCode, lf.timezone, lf.receiptLine1, lf.receiptLine2).any { it != null }) {
-                throw badRequest("The location column is required for address, time zone and receipt lines")
+            // Без колона location: адресът е на единствената локация.
+            if (hasAddress) {
+                val current = merchants.get(u, existing)
+                val single = current.locations.singleOrNull()
+                if (single == null || locationChanged(single, lf)) {
+                    merchants.updateSingleLocation(u, current, lf, ip)
+                    actions += "Update address"
+                }
             }
         } else {
-            val locId = locationId(merchantId, loc)
+            val locId = locationId(existing, loc)
             if (locId == null) {
-                merchants.addLocationCore(u, merchantId, lf, ip)
+                merchants.addLocationCore(u, existing, lf, ip)
                 actions += "Add location $loc"
             } else {
-                val view = merchants.get(u, merchantId).locations.first { it.id == locId }
-                if (locationChanged(view, lf)) {
+                val lv = merchants.get(u, existing).locations.first { it.id == locId }
+                if (locationChanged(lv, lf)) {
                     merchants.updateLocationCore(u, locId, lf.copy(name = null), ip)
-                    actions += "Update location ${view.name}"
+                    actions += "Update location ${lv.name}"
                 }
             }
         }
