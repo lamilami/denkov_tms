@@ -1,0 +1,6 @@
+{
+  "terminal": { "sn": "__SN__" },
+  "versions": { "apk": "17.0.0" },
+  "requestOptions": { "configuration": "true" },
+  "xParams": { "merchnatType": "QSR", "autoRkl": "true" }
+}

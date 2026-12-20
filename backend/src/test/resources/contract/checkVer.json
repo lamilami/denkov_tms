@@ -1,0 +1,5 @@
+{
+  "terminal": { "sn": "__SN__", "model": "DX8000", "cpu": "" },
+  "versions": { "apk": "17.0.0", "app": "17.0.0", "firmware": "1.0.5", "android": "10", "cemv": "1", "clemv": "1", "cpakey": "1", "clakey": "1" },
+  "requestOptions": { "configuration": true }
+}

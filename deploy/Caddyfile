@@ -1,0 +1,32 @@
+# Един порт 443 за терминалите и (от Етап 2) за Web. TLS 1.2+ (по подразбиране в Caddy).
+# Сертификат от вътрешния CA на Caddy: терминалите приемат всеки сертификат,
+# а браузърите трябва да имат инсталиран root сертификата (caddy_data:/data/caddy/pki/authorities/local/root.crt).
+{
+	# Терминали, които се свързват по IP (без SNI), получават сертификата на TMS_HOST.
+	default_sni {$TMS_HOST}
+}
+
+# Име и IP на сървъра; терминал може да е настроен с което и да е от двете.
+{$TMS_HOST}, {$TMS_IP:127.0.0.1} {
+	tls internal
+
+	# POS API и сваляне на файлове.
+	handle /sxtms/* {
+		reverse_proxy backend:8080
+	}
+
+	# Само health отвън; метриките (Prometheus) остават вътре.
+	handle /actuator/health* {
+		reverse_proxy backend:8080
+	}
+
+	# Web администрация – Етап 2 (React SPA, статично от Caddy).
+	handle {
+		respond "TMS Web administration – coming in stage 2" 200
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

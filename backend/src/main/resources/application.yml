@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: tms
+  config:
+    # Docker secrets: файл /run/secrets/tms.db.password -> свойство tms.db.password
+    import: "optional:configtree:/run/secrets/"
+  datasource:
+    url: ${TMS_DB_URL:jdbc:postgresql://localhost:5432/tms}
+    username: ${TMS_DB_USER:tms}
+    password: ${tms.db.password:${TMS_DB_PASSWORD:tms}}
+  flyway:
+    enabled: true
+  jackson:
+    time-zone: UTC
+  threads:
+    virtual:
+      enabled: true   # сваляне на големи файлове без да се заемат платформени нишки
+
+server:
+  port: 8080
+  forward-headers-strategy: native   # истинският IP на терминала идва от Caddy (X-Forwarded-For)
+  tomcat:
+    max-swallow-size: -1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+tms:
+  pos:
+    api-path: /sxtms/online/tms/v2
+    # Статичната стойност на заглавието Authorization, която BlueServ праща. Празно = не се проверява.
+    authorization: ${TMS_POS_AUTHORIZATION:}
+    # Външният адрес, от който терминалите свалят файлове (appDownURL).
+    public-base-url: ${TMS_PUBLIC_BASE_URL:https://tms.datecs.local}
+    rate-limit-per-sn-per-minute: 60
+    rate-limit-per-ip-per-minute: 600
+    download-token-ttl: 24h
+    # Пълно логване на POS заявките – само за тестова среда (профил dev).
+    log-requests: false
+  storage:
+    dir: ${TMS_STORAGE_DIR:./data/files}
+  crypto:
+    master-key-file: ${TMS_MASTER_KEY_FILE:}
+    master-key: ${TMS_MASTER_KEY:}
+  heartbeat:
+    default-interval-min: 15
+    retention-days: 90
+  app-lock:
+    # Неизползвана временна парола изтича и checkVer връща предишния хеш (за потвърждение с BlueServ).
+    temp-password-ttl: 72h
+
+logging:
+  level:
+    root: INFO

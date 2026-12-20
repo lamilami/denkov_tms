@@ -1,0 +1,12 @@
+.gradle/
+build/
+.idea/
+*.iml
+.kotlin/
+data/
+backups/
+secrets/*
+!secrets/README.md
+.env
+seed/*
+!seed/example.json

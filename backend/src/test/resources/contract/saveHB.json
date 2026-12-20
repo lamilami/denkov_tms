@@ -1,0 +1,6 @@
+{
+  "terminal": { "sn": "__SN__" },
+  "versions": { "apk": "17.0.0", "firmware": "1.0.5" },
+  "activity": { "lastStan": "000123", "lastTxnTime": "2026-12-20T10:15:00Z" },
+  "deviceState": { "battery": 87, "charging": true, "commType": "WIFI" }
+}

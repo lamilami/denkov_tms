@@ -1,0 +1,7 @@
+# Тестова среда: заявките на терминалите се логват пълно (без маскиране).
+tms:
+  pos:
+    log-requests: true
+logging:
+  level:
+    bg.datecs.tms: DEBUG

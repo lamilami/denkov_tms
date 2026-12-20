@@ -1,0 +1,64 @@
+{
+  "organizations": [
+    { "name": "Datecs", "type": "DATECS" }
+  ],
+  "processorProfiles": [
+    {
+      "name": "TSYS default",
+      "processor": "TSYS",
+      "config": { "bin": "999991", "agentBank": "000000", "agentChain": "111111" }
+    },
+    {
+      "name": "Fiserv RDA075",
+      "processor": "FISERV",
+      "fiservProject": "RDA075",
+      "config": { "tppId": "RDA075", "groupId": "10001", "serviceId": "160", "datawireUrl": "https://stg.dw.us.fdcnet.biz/sd/srsxml.rc" }
+    }
+  ],
+  "merchants": [
+    {
+      "organization": "Datecs",
+      "mid": "887000003193",
+      "name": "Datecs Test Diner",
+      "phone": "555-0100",
+      "mcc": "5812",
+      "currencyCode": "840",
+      "countryCode": "840",
+      "qsrLimit": 25.00,
+      "locations": [
+        {
+          "name": "Office",
+          "address": "1 Main St",
+          "city": "Denver",
+          "state": "CO",
+          "postalCode": "80202",
+          "timezone": "America/Denver",
+          "receiptLine1": "Thank you!",
+          "terminals": [
+            {
+              "sn": "REPLACE_TSYS_SN",
+              "model": "DX8000",
+              "processor": "TSYS",
+              "profile": "TSYS default",
+              "tid": "00000001",
+              "processorConfig": { "terminalNumber": "0001" },
+              "secrets": { "TSYS_AUTH_CODE": "REPLACE", "TSYS_FACTOR1": "REPLACE", "TSYS_FACTOR2": "REPLACE" }
+            },
+            {
+              "sn": "REPLACE_FISERV_SN",
+              "model": "DX8000",
+              "processor": "FISERV",
+              "fiservProject": "RDA075",
+              "profile": "Fiserv RDA075",
+              "tid": "00000002",
+              "secrets": { "FISERV_DID": "REPLACE" }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "files": [],
+  "campaigns": [],
+  "rkl": []
+}

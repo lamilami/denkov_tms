@@ -1,0 +1,6 @@
+{
+  "terminal": { "sn": "__SN__" },
+  "versions": { "apk": "17.0.0" },
+  "deviceState": { "battery": 50, "charging": false, "commType": "LTE" },
+  "rkl": { "requestId": "__RKL__", "status": "SUCCESS" }
+}
