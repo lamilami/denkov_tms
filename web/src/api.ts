@@ -1,0 +1,198 @@
+// Клиент към Web API-то: сесия в бисквитка, CSRF токенът от XSRF-TOKEN отива в X-XSRF-TOKEN.
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+function csrfToken(): string {
+  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/)
+  return m ? decodeURIComponent(m[1]) : ''
+}
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+
+export async function api<T>(path: string, method: Method = 'GET', body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (method !== 'GET') headers['X-XSRF-TOKEN'] = csrfToken()
+
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers,
+    credentials: 'same-origin',
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+  const text = await res.text()
+  const data = text ? safeJson(text) : null
+  if (!res.ok) {
+    const err = data && typeof data === 'object' && 'error' in data ? String((data as { error: unknown }).error) : ''
+    if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('tms:signed-out'))
+    throw new ApiError(res.status, err || res.statusText || 'Request failed')
+  }
+  return data as T
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+export function query(params: Record<string, string | number | undefined | null>): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v))
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
+// ---------- Типове на API-то ----------
+
+export type Role = 'ADMIN' | 'FILE_OPERATOR' | 'SUPPORT' | 'MERCHANT_MANAGER' | 'VIEWER'
+export const ROLES: Role[] = ['ADMIN', 'FILE_OPERATOR', 'SUPPORT', 'MERCHANT_MANAGER', 'VIEWER']
+
+export type Permission =
+  | 'USERS_MANAGE'
+  | 'AUDIT_VIEW'
+  | 'TERMINALS_VIEW'
+  | 'TERMINAL_BLOCK'
+  | 'APP_LOCK_TEMP_PASSWORD'
+  | 'SECRETS_LAST4'
+
+export interface Organization {
+  id: number
+  name: string
+  type: 'DATECS' | 'DISTRIBUTOR'
+}
+
+export interface Me {
+  id: number
+  username: string
+  role: Role
+  organization: Organization
+  permissions: Permission[]
+  mustChangePassword: boolean
+}
+
+export interface LoginResponse {
+  status: 'OK' | 'TOTP_REQUIRED' | 'TOTP_SETUP'
+  otpauthUri?: string
+  secret?: string
+}
+
+export interface Page<T> {
+  items: T[]
+  total: number
+  page: number
+  size: number
+}
+
+export type TerminalStatus = 'ACTIVE' | 'BLOCKED' | 'RETIRED'
+
+export interface TerminalRow {
+  id: number
+  sn: string
+  tid: string | null
+  mid: string | null
+  merchant: string | null
+  organization: string
+  processor: string | null
+  model: string | null
+  status: TerminalStatus
+  online: boolean
+  lastSeenAt: string | null
+  apkVersion: string | null
+  firmwareVersion: string | null
+}
+
+export interface AppLockStatus {
+  passwordSet: boolean
+  mustChange: boolean
+  version: number
+  updatedAt: string | null
+  updatedBy: string | null
+  tempExpiresAt: string | null
+}
+
+export interface TerminalDetail {
+  id: number
+  sn: string
+  tid: string | null
+  model: string | null
+  status: TerminalStatus
+  online: boolean
+  lastSeenAt: string | null
+  lastIp: string | null
+  heartbeatIntervalMin: number
+  organization: Organization
+  merchant: Record<string, string | null> | null
+  processor: string | null
+  fiservProject: string | null
+  processorProfile: string | null
+  processorConfig: Record<string, unknown>
+  secrets: { kind: string; last4: string | null; updatedAt: string }[] | null
+  versions: Record<string, string | null>
+  heartbeats: {
+    receivedAt: string
+    battery: number | null
+    charging: boolean | null
+    commType: string | null
+    lastStan: string | null
+    lastTxnAt: string | null
+  }[]
+  updates: {
+    campaign: string
+    appIdentifier: string
+    version: string
+    state: string
+    offeredAt: string
+    finishedAt: string | null
+    description: string | null
+  }[]
+  rkl: { id: string; status: string; createdAt: string; reportedAt: string | null; errorText: string | null }[]
+  appLock: AppLockStatus
+}
+
+export interface IssuedTemporaryPassword {
+  password: string
+  version: number
+  expiresAt: string
+}
+
+export interface UserRow {
+  id: number
+  username: string
+  email: string | null
+  role: Role
+  organization: Organization
+  enabled: boolean
+  totpEnrolled: boolean
+  lockedUntil: string | null
+  mustChangePassword: boolean
+  lastLoginAt: string | null
+  createdAt: string
+}
+
+export interface AuditRow {
+  id: number
+  at: string
+  username: string | null
+  organization: string | null
+  action: string
+  entityType: string
+  entityId: string | null
+  oldValue: unknown
+  newValue: unknown
+  reason: string | null
+  sourceIp: string | null
+}

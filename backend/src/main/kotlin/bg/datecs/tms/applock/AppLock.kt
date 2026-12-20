@@ -1,6 +1,6 @@
 package bg.datecs.tms.applock
 
-import bg.datecs.tms.common.Json
+import bg.datecs.tms.audit.AuditWriter
 import bg.datecs.tms.common.int
 import bg.datecs.tms.common.obj
 import bg.datecs.tms.common.parseInstantLenient
@@ -163,6 +163,10 @@ class AppLockRepository(private val jdbc: JdbcClient) {
             """,
         ).param("t", terminalId).update() == 1
 
+    fun organizationOf(terminalId: Long): Long? =
+        jdbc.sql("SELECT organization_id FROM terminal WHERE id = :t").param("t", terminalId)
+            .query(Long::class.java).optional().orElse(null)
+
     fun insertEvent(terminalId: Long, type: String, at: OffsetDateTime?) {
         jdbc.sql("INSERT INTO app_lock_event (terminal_id, at, type) VALUES (:t, :at, :type)")
             .param("t", terminalId).param("at", at, Types.TIMESTAMP_WITH_TIMEZONE).param("type", type).update()
@@ -198,7 +202,10 @@ class AppLockService(
         if (!r.tempExpired(OffsetDateTime.now()) || !r.hasPrevious) return r
         val locked = repo.find(terminalId, forUpdate = true) ?: return null
         if (locked.tempExpired(OffsetDateTime.now()) && repo.restorePrevious(terminalId)) {
-            audit.write(null, null, "APP_LOCK_TEMP_EXPIRED", terminalId.toString(), mapOf("version" to locked.version + 1), null, null)
+            audit.write(
+                null, repo.organizationOf(terminalId), "APP_LOCK_TEMP_EXPIRED", "TERMINAL", terminalId.toString(),
+                newValue = mapOf("version" to locked.version + 1),
+            )
             return repo.find(terminalId)
         }
         return locked
@@ -291,7 +298,7 @@ class AppLockDenied(message: String) : RuntimeException(message)
 
 /**
  * Временна парола от Web (раздел 5). Паролата се връща веднъж и не се пази и не се логва.
- * Право: ADMIN и SUPPORT; дистрибутор – само за своите терминали.
+ * Право: ADMIN (всички терминали) и SUPPORT (само терминалите на своята организация).
  */
 @Service
 class TemporaryPasswordService(
@@ -311,7 +318,7 @@ class TemporaryPasswordService(
             """,
         ).param("u", userId).query { rs, _ -> listOf(rs.getString(1), rs.getBoolean(2), rs.getLong(3), rs.getString(4)) }
             .optional().orElseThrow { AppLockDenied("Unknown user") }
-        val (role, enabled, userOrg, orgType) = user
+        val (role, enabled, userOrg, _) = user
         val term = jdbc.sql(
             """
             SELECT t.sn, t.organization_id, m.mid FROM terminal t
@@ -322,15 +329,16 @@ class TemporaryPasswordService(
             .optional().orElseThrow { IllegalArgumentException("Unknown terminal") }
 
         if (enabled != true || role !in ROLES) throw AppLockDenied("Not allowed to issue a temporary password")
-        if (orgType != "DATECS" && userOrg != term.second) throw AppLockDenied("Terminal belongs to another organization")
+        // Заданието: потребителят вижда само своята организация, освен Администратор.
+        if (role != "ADMIN" && userOrg != term.second) throw AppLockDenied("Terminal belongs to another organization")
 
         val password = TemporaryPasswordGenerator.generate()
         val expiresAt = OffsetDateTime.now().plus(props.appLock.tempPasswordTtl)
         val version = repo.setTemporary(terminalId, AppLockHash.create(password), expiresAt, userId)
         audit.write(
-            userId, term.second, "APP_LOCK_TEMP_PASSWORD", terminalId.toString(),
-            mapOf("sn" to term.first, "mid" to term.third, "version" to version, "expiresAt" to expiresAt.toString()),
-            reason.trim(), sourceIp,
+            userId, term.second, "APP_LOCK_TEMP_PASSWORD", "TERMINAL", terminalId.toString(),
+            newValue = mapOf("sn" to term.first, "mid" to term.third, "version" to version, "expiresAt" to expiresAt.toString()),
+            reason = reason.trim(), ip = sourceIp,
         )
         return IssuedTemporaryPassword(password, version, expiresAt)
     }
@@ -344,19 +352,5 @@ class TemporaryPasswordService(
 
     private companion object {
         val ROLES = setOf("ADMIN", "SUPPORT")
-    }
-}
-
-@Repository
-class AuditWriter(private val jdbc: JdbcClient) {
-    fun write(userId: Long?, orgId: Long?, action: String, entityId: String?, newValue: Map<String, Any?>?, reason: String?, ip: String?) {
-        jdbc.sql(
-            """
-            INSERT INTO audit_log (user_id, organization_id, action, entity_type, entity_id, new_value, reason, source_ip)
-            VALUES (:u, :o, :a, 'TERMINAL', :e, CAST(:v AS jsonb), :r, :ip)
-            """,
-        ).param("u", userId, Types.BIGINT).param("o", orgId, Types.BIGINT).param("a", action)
-            .param("e", entityId, Types.VARCHAR).param("v", newValue?.let(Json::write), Types.VARCHAR)
-            .param("r", reason, Types.VARCHAR).param("ip", ip, Types.VARCHAR).update()
     }
 }

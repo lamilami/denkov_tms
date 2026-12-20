@@ -20,9 +20,21 @@
 		reverse_proxy backend:8080
 	}
 
-	# Web администрация – Етап 2 (React SPA, статично от Caddy).
+	# Web API (вход, роли, терминали, одит).
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Web администрация: React SPA от web/dist (cd web && npm ci && npm run build).
+	# Непознат път → index.html, за да работят адресите на SPA-то (/terminals/42).
 	handle {
-		respond "TMS Web administration – coming in stage 2" 200
+		root * /srv/web
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		try_files {path} /index.html
+		file_server
 	}
 
 	log {

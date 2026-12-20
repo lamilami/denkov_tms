@@ -10,6 +10,7 @@ data class TmsProperties(
     val crypto: Crypto = Crypto(),
     val heartbeat: Heartbeat = Heartbeat(),
     val appLock: AppLock = AppLock(),
+    val web: Web = Web(),
 ) {
     data class Pos(
         val apiPath: String = "/sxtms/online/tms/v2",
@@ -32,5 +33,13 @@ data class TmsProperties(
         val tempPasswordTtl: Duration = Duration.ofHours(72),
         val minIterations: Int = 100_000,
         val maxIterations: Int = 10_000_000,
+    )
+
+    /** Web вход (заданието, "Сигурност"). */
+    data class Web(
+        val maxFailedLogins: Int = 5,
+        val lockout: Duration = Duration.ofMinutes(15),
+        val minPasswordLength: Int = 10,
+        val totpIssuer: String = "TMS BlueServ",
     )
 }

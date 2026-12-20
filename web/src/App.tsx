@@ -1,0 +1,55 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './auth'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import ChangePassword from './pages/ChangePassword'
+import Terminals from './pages/Terminals'
+import TerminalDetailPage from './pages/TerminalDetail'
+import Users from './pages/Users'
+import Audit from './pages/Audit'
+import { t } from './i18n'
+
+export default function App() {
+  const { me, loading, can } = useAuth()
+
+  if (loading) return <div className="splash">{t('common.loading')}</div>
+  if (!me) return <Login />
+  if (me.mustChangePassword) {
+    return (
+      <div className="auth-page">
+        <div className="auth-card">
+          <Brand />
+          <ChangePassword forced />
+        </div>
+      </div>
+    )
+  }
+
+  const home = can('TERMINALS_VIEW') ? '/terminals' : can('AUDIT_VIEW') ? '/audit' : '/users'
+  return (
+    <Layout>
+      <Routes>
+        {can('TERMINALS_VIEW') && <Route path="/terminals" element={<Terminals />} />}
+        {can('TERMINALS_VIEW') && <Route path="/terminals/:id" element={<TerminalDetailPage />} />}
+        {can('USERS_MANAGE') && <Route path="/users" element={<Users />} />}
+        {can('AUDIT_VIEW') && <Route path="/audit" element={<Audit />} />}
+        <Route path="*" element={<Navigate to={home} replace />} />
+      </Routes>
+    </Layout>
+  )
+}
+
+export function Brand() {
+  return (
+    <div className="brand">
+      <span className="brand-mark" aria-hidden>
+        <svg viewBox="0 0 32 32" width="28" height="28">
+          <rect width="32" height="32" rx="7" fill="currentColor" />
+          <rect x="9" y="6" width="14" height="20" rx="2.5" fill="white" />
+          <rect x="12" y="9" width="8" height="5" rx="1" fill="currentColor" />
+        </svg>
+      </span>
+      <span className="brand-name">{t('appName')}</span>
+    </div>
+  )
+}

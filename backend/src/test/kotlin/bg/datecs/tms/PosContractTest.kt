@@ -267,6 +267,9 @@ class PosContractTest : PosTestBase() {
 
     @Test
     fun `more than 60 requests per minute for one SN are refused`() {
+        // Прозорецът е календарна минута: 61-те заявки не трябва да попаднат в две минути.
+        val second = (System.currentTimeMillis() / 1000) % 60
+        if (second >= 45) Thread.sleep((61 - second) * 1000)
         repeat(60) { checkVer("TSYS0001") }
         val r = mvc.post("$API/TSYS0001/checkVer") {
             header(HttpHeaders.AUTHORIZATION, AUTH)

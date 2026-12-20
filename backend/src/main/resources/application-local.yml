@@ -1,0 +1,22 @@
+# Профил local: само за разработка на тази машина (без Docker, без инсталиран PostgreSQL).
+#   gradlew :backend:bootRun --args=--spring.profiles.active=local
+# Базата е вграден PostgreSQL 16 в backend/data/pg и остава между пусканията.
+# При празна база се създават демо организации, терминали и потребители (виж LocalDemoData).
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false   # http://localhost
+tms:
+  crypto:
+    # Ключ САМО за локалната демо база. Никога не се ползва в тестова или продукционна среда.
+    master-key: /fpwaIv5DkGR9cAuumsAnc9K/EwRiXyCSu+ooMpC178=
+  pos:
+    log-requests: true
+  local:
+    pg-dir: ./data/pg
+    pg-port: 54329
+    demo-password: Demo-Pass-2026
+logging:
+  level:
+    bg.datecs.tms: DEBUG

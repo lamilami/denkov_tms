@@ -14,6 +14,7 @@ services:
       TMS_IP: ${TMS_IP:-127.0.0.1}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web/dist:/srv/web:ro   # Web: cd web && npm ci && npm run build
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
