@@ -4,6 +4,7 @@ import { api, APP_TYPES, errorText, fmtBytes, uploadWithProgress, type AppType, 
 import { useAuth } from '../auth'
 import { EnvBadge, ErrorBox, Field } from '../components/Common'
 import Modal from '../components/Modal'
+import { ModelChecks } from '../components/ModelPicker'
 import { fmtDate } from '../format'
 import { t } from '../i18n'
 
@@ -182,7 +183,7 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
   const [app, setApp] = useState<AppType>('APK')
   const [version, setVersion] = useState('')
   const [environment, setEnvironment] = useState<Environment>('PRODUCTION')
-  const [models, setModels] = useState('')
+  const [models, setModels] = useState<string[]>([])
   const [notes, setNotes] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
@@ -198,7 +199,7 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
     form.append('appIdentifier', app)
     form.append('version', version)
     form.append('environment', environment)
-    form.append('models', models)
+    form.append('models', models.join(','))
     form.append('notes', notes)
     form.append('file', file)
     try {
@@ -265,8 +266,8 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
               <option value="DEVELOPMENT">Development</option>
             </select>
           </Field>
-          <Field label="Models" hint="Comma-separated; empty = all models. Set it for firmware!">
-            <input value={models} onChange={(e) => setModels(e.target.value)} placeholder="DX8000, DX9000" />
+          <Field label="Models" hint="None ticked = all models. Tick them for firmware!">
+            <ModelChecks value={models} onChange={setModels} />
           </Field>
         </div>
         <Field label="Notes">

@@ -79,6 +79,7 @@ export const ROLES: Role[] = ['ADMIN', 'FILE_OPERATOR', 'SUPPORT', 'MERCHANT_MAN
 export type Permission =
   | 'USERS_MANAGE'
   | 'ORGANIZATIONS_MANAGE'
+  | 'MODELS_MANAGE'
   | 'AUDIT_VIEW'
   | 'TERMINALS_VIEW'
   | 'TERMINAL_BLOCK'
@@ -372,6 +373,23 @@ export interface OrganizationAdmin {
   users: number
   merchants: number
   terminals: number
+  createdAt: string
+}
+
+// ---------- Модели (Администрация) ----------
+
+export type DeviceType = 'ANDROID' | 'NON_ANDROID'
+
+export interface TerminalModel {
+  id: number
+  name: string
+  manufacturer: string | null
+  deviceType: DeviceType
+  description: string | null
+  /** Неактивен: остава на терминалите си, но не се избира за нови. */
+  enabled: boolean
+  terminals: number
+  files: number
   createdAt: string
 }
 

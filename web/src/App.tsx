@@ -15,6 +15,7 @@ import Imports from './pages/Imports'
 import ImportNew from './pages/ImportNew'
 import ImportDetail from './pages/ImportDetail'
 import Organizations from './pages/Organizations'
+import Models from './pages/Models'
 import Dashboard from './pages/Dashboard'
 import Heartbeat from './pages/Heartbeat'
 import Files from './pages/Files'
@@ -60,6 +61,7 @@ export default function App() {
         {can('IMPORTS') && <Route path="/imports/:id" element={<ImportDetail />} />}
         {can('USERS_MANAGE') && <Route path="/users" element={<Users />} />}
         {can('ORGANIZATIONS_MANAGE') && <Route path="/organizations" element={<Organizations />} />}
+        {can('MODELS_MANAGE') && <Route path="/models" element={<Models />} />}
         {can('AUDIT_VIEW') && <Route path="/audit" element={<Audit />} />}
         <Route path="*" element={<Navigate to={home} replace />} />
       </Routes>

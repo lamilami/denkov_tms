@@ -57,7 +57,12 @@ data class FileView(
  * нова версия = нов файл. Чернова → публикуван (може да се ползва в кампания) → архивиран.
  */
 @Service
-class FileService(private val jdbc: JdbcClient, private val storage: PackageStorage, private val audit: AuditWriter) {
+class FileService(
+    private val jdbc: JdbcClient,
+    private val storage: PackageStorage,
+    private val audit: AuditWriter,
+    private val catalog: ModelService,
+) {
 
     fun list(app: String?, status: String?): List<FileView> {
         val where = mutableListOf("TRUE")
@@ -80,8 +85,8 @@ class FileService(private val jdbc: JdbcClient, private val storage: PackageStor
         if (!VERSION.matches(ver)) throw badRequest("Version: 1–40 letters, digits, '.', '_' or '-'")
         val env = environment?.trim()?.uppercase()?.ifEmpty { null } ?: "PRODUCTION"
         if (env !in setOf("PRODUCTION", "DEVELOPMENT")) throw badRequest("Environment must be PRODUCTION or DEVELOPMENT")
-        val modelList = models?.split(',', ';')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct().orEmpty()
-        if (modelList.any { !MODEL.matches(it) }) throw badRequest("Models: names of up to 32 letters, digits, spaces, '-' or '_', separated by commas")
+        // Само модели от каталога, с името от каталога – иначе фърмуерът не би стигнал до „dx8000“, записан като „DX8000“.
+        val modelList = catalog.canonicalList(models?.split(',', ';').orEmpty())
         if (file.isEmpty) throw badRequest("The file is empty")
         val exists = jdbc.sql("SELECT 1 FROM package_file WHERE app_identifier = :a AND version = :v").param("a", app).param("v", ver)
             .query(Int::class.java).optional().isPresent
@@ -146,7 +151,6 @@ class FileService(private val jdbc: JdbcClient, private val storage: PackageStor
 
     private companion object {
         val VERSION = Regex("^[A-Za-z0-9._-]{1,40}$")
-        val MODEL = Regex("^[A-Za-z0-9 _-]{1,32}$")
         const val SELECT = """
             SELECT f.*, f.models::text AS models, u.username AS created_by_name,
                    (SELECT count(*) FROM campaign c WHERE c.package_file_id = f.id) AS campaigns,
@@ -223,7 +227,12 @@ data class CampaignActionRequest(val action: String = "")
  * Напредъкът се смята по терминал: чака / предложен / свален / успех / грешка / вече има версията.
  */
 @Service
-class CampaignWebService(private val jdbc: JdbcClient, private val files: FileService, private val audit: AuditWriter) {
+class CampaignWebService(
+    private val jdbc: JdbcClient,
+    private val files: FileService,
+    private val audit: AuditWriter,
+    private val catalog: ModelService,
+) {
 
     fun list(u: WebUser): List<CampaignView> =
         jdbc.sql("$SELECT ORDER BY (c.status IN ('ACTIVE', 'PAUSED', 'DRAFT')) DESC, c.created_at DESC LIMIT 200")
@@ -428,7 +437,7 @@ class CampaignWebService(private val jdbc: JdbcClient, private val files: FileSe
         if (sns.size > 20_000) throw badRequest("At most 20,000 serial numbers")
         val processors = t.processors.map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
         if (processors.any { it !in setOf("TSYS", "FISERV") }) throw badRequest("Processor must be TSYS or FISERV")
-        val models = t.models.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val models = catalog.canonicalList(t.models).toSet()
         if (t.organizationIds.isNotEmpty()) {
             val found = jdbc.sql("SELECT count(*) FROM organization WHERE id IN (:ids)").param("ids", t.organizationIds).query(Long::class.java).single()
             if (found.toInt() != t.organizationIds.size) throw badRequest("Unknown organization in the target")

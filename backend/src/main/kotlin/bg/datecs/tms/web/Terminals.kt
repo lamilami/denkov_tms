@@ -46,6 +46,8 @@ data class TerminalFilter(
     val connectivity: String? = null,
     /** PRODUCTION или DEVELOPMENT */
     val environment: String? = null,
+    /** Модел от каталога (без значение от главни/малки букви). */
+    val model: String? = null,
 )
 
 data class MaskedSecret(val kind: String, val last4: String?, val updatedAt: OffsetDateTime)
@@ -122,6 +124,7 @@ class TerminalWebService(
         }
         f.status?.trim()?.ifBlank { null }?.let { where += "t.status = :status"; params["status"] = it.uppercase() }
         f.environment?.trim()?.ifBlank { null }?.let { where += "t.environment = :env"; params["env"] = it.uppercase() }
+        f.model?.trim()?.ifBlank { null }?.let { where += "lower(t.model) = lower(:model)"; params["model"] = it }
         f.processor?.trim()?.ifBlank { null }?.let { where += "$PROCESSOR = :proc"; params["proc"] = it.uppercase() }
         when (f.connectivity?.uppercase()) {
             "ONLINE" -> where += ONLINE
@@ -313,13 +316,14 @@ class TerminalController(private val terminals: TerminalWebService, private val 
         @RequestParam(required = false) organizationId: Long?,
         @RequestParam(required = false) connectivity: String?,
         @RequestParam(required = false) environment: String?,
+        @RequestParam(required = false) model: String?,
         @RequestParam(required = false) page: Int?,
         @RequestParam(required = false) size: Int?,
         @RequestParam(required = false) sort: String?,
     ): Page<TerminalRow> {
         val u = current.require(Permission.TERMINALS_VIEW)
         return terminals.list(
-            u, TerminalFilter(q, status, processor, organizationId, connectivity, environment), (page ?: 0).coerceAtLeast(0), pageSize(size), sort,
+            u, TerminalFilter(q, status, processor, organizationId, connectivity, environment, model), (page ?: 0).coerceAtLeast(0), pageSize(size), sort,
         )
     }
 

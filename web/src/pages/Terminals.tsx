@@ -6,6 +6,7 @@ import { EnvBadge, ErrorBox, OnlineDot, Pager, StatusBadge } from '../components
 import { NewTerminalDialog } from '../components/TerminalForms'
 import { dash, fmtAgo, fmtDate } from '../format'
 import { t } from '../i18n'
+import { useModels } from '../models'
 import { STATUS_LABELS, STATUSES } from '../terminalStatus'
 
 const PAGE_SIZE = 50
@@ -33,6 +34,7 @@ export default function Terminals() {
   const [orgs, setOrgs] = useState<Organization[]>([])
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState(params.get('q') ?? '')
+  const models = useModels()
 
   const page = Number(params.get('page') ?? 0)
   const sort = params.get('sort') ?? 'sn'
@@ -72,6 +74,7 @@ export default function Terminals() {
           processor: params.get('processor'),
           connectivity: params.get('connectivity'),
           environment: params.get('environment'),
+          model: params.get('model'),
           organizationId: params.get('organizationId'),
           page,
           size: PAGE_SIZE,
@@ -143,6 +146,9 @@ export default function Terminals() {
           ]}
           onChange={(v) => set({ environment: v })}
         />
+        {models && models.length > 0 && (
+          <Select label="Model" value={params.get('model')} options={models.map((m) => [m.name, m.name])} onChange={(v) => set({ model: v })} />
+        )}
         {orgs.length > 1 && (
           <label className="select">
             <span>Organization</span>

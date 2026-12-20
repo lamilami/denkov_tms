@@ -80,6 +80,7 @@ class TerminalAdminService(
     private val profiles: ProfileService,
     private val rkl: RklRepository,
     private val terminals: TerminalWebService,
+    private val models: ModelService,
 ) {
     private data class Row(
         val id: Long,
@@ -143,7 +144,7 @@ class TerminalAdminService(
             VALUES (:sn, :o, :model, :env, :po, :notes, 'IN_STOCK') RETURNING id
             """,
         ).param("sn", sn).param("o", orgId)
-            .param("model", text(f.model, null, 32), Types.VARCHAR)
+            .param("model", models.canonical(f.model, forNew = true), Types.VARCHAR)
             .param("env", environment(f.environment) ?: "PRODUCTION")
             .param("po", text(f.purchaseOrder, null, 64), Types.VARCHAR)
             .param("notes", text(f.notes, null, 2000), Types.VARCHAR)
@@ -213,6 +214,14 @@ class TerminalAdminService(
             else -> null
         }
 
+        // Модел от каталога. Неактивен модел остава на терминала, но не може да се избере наново.
+        val model = when {
+            f.model == null -> before.model
+            f.model.isBlank() -> null
+            f.model.trim().equals(before.model, ignoreCase = true) -> before.model
+            else -> models.canonical(f.model, forNew = true)
+        }
+
         val config = if (f.processorConfig != null) profiles.validateConfig(f.processorConfig) else before.config
         val heartbeat = f.heartbeatIntervalMin ?: before.heartbeat
         if (heartbeat !in 1..1440) throw badRequest("Heartbeat interval must be 1–1440 minutes")
@@ -225,7 +234,7 @@ class TerminalAdminService(
             WHERE id = :id
             """,
         ).param("id", before.id).param("o", orgId)
-            .param("model", text(f.model, before.model, 32), Types.VARCHAR)
+            .param("model", model, Types.VARCHAR)
             .param("env", environment(f.environment) ?: before.environment)
             .param("po", text(f.purchaseOrder, before.purchaseOrder, 64), Types.VARCHAR)
             .param("notes", text(f.notes, before.notes, 2000), Types.VARCHAR)

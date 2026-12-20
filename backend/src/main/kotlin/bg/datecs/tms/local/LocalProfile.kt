@@ -75,6 +75,8 @@ class LocalDemoData(
 
     @Transactional
     override fun run(args: ApplicationArguments) {
+        // Каталог с модели (Администрация → Models) – и за вече създадена демо база.
+        jdbc.sql("INSERT INTO terminal_model (name, manufacturer) VALUES ('DX8000', 'Datecs'), ('DX9000', 'Datecs') ON CONFLICT DO NOTHING").update()
         val users = jdbc.sql("SELECT count(*) FROM app_user").query(Long::class.java).single()
         if (users > 0) {
             ensureStock()

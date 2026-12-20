@@ -18,6 +18,7 @@ import { ACTION_LABELS, SECRET_LABELS } from '../terminalStatus'
 import { ErrorBox, Field } from './Common'
 import { ConfigRowsEditor, emptyRow, toConfig, toRows, type Row } from './ConfigEditor'
 import Modal from './Modal'
+import { ModelSelect } from './ModelPicker'
 
 // ---------- нов терминал ----------
 
@@ -26,7 +27,7 @@ export function NewTerminalDialog({ onClose, onSaved }: { onClose: () => void; o
   const { me } = useAuth()
   const [orgs, setOrgs] = useState<Organization[]>([])
   const [sn, setSn] = useState('')
-  const [model, setModel] = useState('DX8000')
+  const [model, setModel] = useState('')
   const [environment, setEnvironment] = useState<Environment>('PRODUCTION')
   const [po, setPo] = useState('')
   const [notes, setNotes] = useState('')
@@ -70,7 +71,7 @@ export function NewTerminalDialog({ onClose, onSaved }: { onClose: () => void; o
             <input value={sn} onChange={(e) => setSn(e.target.value.toUpperCase())} required autoFocus className="mono" />
           </Field>
           <Field label="Model">
-            <input value={model} onChange={(e) => setModel(e.target.value)} />
+            <ModelSelect value={model} onChange={setModel} />
           </Field>
           <Field label="Environment" hint="Development terminals may receive development builds">
             <select value={environment} onChange={(e) => setEnvironment(e.target.value as Environment)}>
@@ -194,7 +195,7 @@ export function TerminalEditDialog({
         <h3>Device</h3>
         <div className="form-grid">
           <Field label="Model">
-            <input value={model} onChange={(e) => setModel(e.target.value)} />
+            <ModelSelect value={model} onChange={setModel} current={d.model} />
           </Field>
           <Field label="Environment">
             <select value={environment} onChange={(e) => setEnvironment(e.target.value as Environment)}>

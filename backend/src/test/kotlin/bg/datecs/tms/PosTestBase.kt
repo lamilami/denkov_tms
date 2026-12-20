@@ -44,9 +44,11 @@ abstract class PosTestBase {
             """
             TRUNCATE organization, app_user, merchant, location, processor_profile, terminal, terminal_secret,
                      terminal_versions, heartbeat, package_file, campaign, terminal_update, rkl_request, app_lock,
-                     audit_log, download_token, terminal_report RESTART IDENTITY CASCADE
+                     audit_log, download_token, terminal_report, terminal_model RESTART IDENTITY CASCADE
             """,
         ).update()
+        jdbc.sql("INSERT INTO terminal_model (name, manufacturer, device_type) VALUES ('DX8000', 'Datecs', 'ANDROID'), ('DX9000', 'Datecs', 'ANDROID')")
+            .update()
 
         orgId = id("INSERT INTO organization (name, type) VALUES ('Datecs', 'DATECS') RETURNING id")
         val merchant = id(

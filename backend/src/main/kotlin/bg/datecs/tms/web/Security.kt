@@ -43,6 +43,8 @@ enum class Permission(vararg val roles: Role) {
     USERS_MANAGE(Role.ADMIN),
     /** Организации (Datecs и дистрибутори): нова, редакция, спиране. */
     ORGANIZATIONS_MANAGE(Role.ADMIN),
+    /** Каталог с модели терминали: нов, редакция (преименуване навсякъде), деактивиране, изтриване. */
+    MODELS_MANAGE(Role.ADMIN),
     AUDIT_VIEW(Role.ADMIN, Role.VIEWER),
     TERMINALS_VIEW(Role.ADMIN, Role.FILE_OPERATOR, Role.SUPPORT, Role.MERCHANT_MANAGER, Role.VIEWER),
     TERMINAL_BLOCK(Role.ADMIN, Role.SUPPORT),

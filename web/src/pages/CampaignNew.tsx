@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, errorText, type Campaign, type CampaignTarget, type FileItem, type Organization, type TargetPreview } from '../api'
 import { ErrorBox, Field } from '../components/Common'
+import { ModelChecks } from '../components/ModelPicker'
 import { t } from '../i18n'
 import { APP_LABELS } from './Files'
 
@@ -16,7 +17,7 @@ export default function CampaignNew() {
   const [nameTouched, setNameTouched] = useState(false)
   const [all, setAll] = useState(true)
   const [orgIds, setOrgIds] = useState<number[]>([])
-  const [models, setModels] = useState('')
+  const [models, setModels] = useState<string[]>([])
   const [processors, setProcessors] = useState<string[]>([])
   const [sns, setSns] = useState('')
   const [priority, setPriority] = useState('1')
@@ -42,7 +43,7 @@ export default function CampaignNew() {
     () => ({
       all,
       organizationIds: all ? [] : orgIds,
-      models: all ? [] : split(models),
+      models: all ? [] : models,
       processors: all ? [] : processors,
       sns: all ? [] : split(sns),
     }),
@@ -149,8 +150,8 @@ export default function CampaignNew() {
                 ))}
               </div>
             </Field>
-            <Field label="Models" hint="Comma-separated, e.g. DX8000">
-              <input value={models} onChange={(e) => setModels(e.target.value)} />
+            <Field label="Models" hint="None ticked = any">
+              <ModelChecks value={models} onChange={setModels} />
             </Field>
             <Field label="Serial numbers" hint="One per line or comma-separated – e.g. a pilot group">
               <textarea value={sns} onChange={(e) => setSns(e.target.value)} rows={4} className="mono" />

@@ -64,7 +64,7 @@ enum class ImportType(val label: String, val description: String, val columns: L
         "One row per device. Each serial number is added to stock (it must not exist yet).",
         listOf(
             ImportColumn("serial_number", true, "Serial number of the device", listOf("sn", "serial", "serial_no")),
-            ImportColumn("model", false, "Model, e.g. DX8000"),
+            ImportColumn("model", false, "Model from Administration → Models, e.g. DX8000"),
             ImportColumn("environment", false, "PRODUCTION (default) or DEVELOPMENT", listOf("env")),
             ImportColumn("purchase_order", false, "Purchase order number", listOf("po", "po_number")),
             ImportColumn("notes", false, "Notes"),

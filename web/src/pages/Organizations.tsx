@@ -13,6 +13,7 @@ export function AdminTabs() {
     <nav className="tabs">
       {can('USERS_MANAGE') && <NavLink to="/users">Users</NavLink>}
       {can('ORGANIZATIONS_MANAGE') && <NavLink to="/organizations">Organizations</NavLink>}
+      {can('MODELS_MANAGE') && <NavLink to="/models">Models</NavLink>}
     </nav>
   )
 }

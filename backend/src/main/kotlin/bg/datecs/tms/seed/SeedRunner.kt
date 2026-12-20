@@ -229,6 +229,10 @@ class Seeder(
 
     private fun upsertTerminal(t: SeedTerminal, orgId: Long, locationId: Long, profileId: Long?) {
         rejectSecrets("terminal ${t.sn} processorConfig", t.processorConfig)
+        // Моделът влиза в каталога (Администрация → Models), ако още го няма.
+        t.model?.trim()?.ifEmpty { null }?.let {
+            jdbc.sql("INSERT INTO terminal_model (name, manufacturer) VALUES (:n, 'Datecs') ON CONFLICT DO NOTHING").param("n", it).update()
+        }
         val id = jdbc.sql(
             """
             INSERT INTO terminal (sn, organization_id, location_id, processor_profile_id, model, processor, fiserv_project,

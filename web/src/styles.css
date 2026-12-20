@@ -131,6 +131,9 @@ button.link:hover:not(:disabled) {
   background: none;
   text-decoration: underline;
 }
+button.link.danger-text {
+  color: var(--danger);
+}
 button.icon {
   border: none;
   background: none;
