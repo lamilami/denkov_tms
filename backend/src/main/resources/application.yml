@@ -17,8 +17,10 @@ spring:
       enabled: true   # сваляне на големи файлове без да се заемат платформени нишки
   servlet:
     multipart:
-      max-file-size: 5MB      # CSV импорт (до 5 000 реда)
-      max-request-size: 6MB
+      # Файлове за обновяване (APK, фърмуер) – до 512 MB; CSV импортът си проверява 5 MB сам.
+      max-file-size: 512MB
+      max-request-size: 520MB
+      file-size-threshold: 1MB   # по-големите отиват във временен файл, не в паметта
 
 server:
   port: 8080

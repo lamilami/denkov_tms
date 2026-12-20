@@ -60,13 +60,16 @@ class CheckVerService(
 
         val appInfos = offers.offersFor(t, known).map { offer ->
             campaigns.markOffered(offer.campaignId, t.id)
-            // TODO(V1.5): флаговете на appInfos (напр. задължително обновяване) – засега не се пращат.
+            // appUpFlag и priority – както в примера на V1.5 (tms-app-lock-backend-spec.md, 4.1): текст, редът на
+            // инсталиране е priority ("1" първи). TODO(V1.5): значението на appUpFlag ≠ "Y".
             ordered(
                 "appIdentifier" to offer.file.appIdentifier,
                 "appNewVer" to offer.file.version,
+                "appUpFlag" to "Y",
                 "fileSize" to offer.file.size,
                 "appDownURL" to downloads.urlFor(t.id, offer),
                 "paramMd5" to offer.file.md5,
+                "priority" to offer.priority.toString(),
             )
         }
 

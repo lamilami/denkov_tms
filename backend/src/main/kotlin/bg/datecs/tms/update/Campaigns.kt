@@ -43,7 +43,11 @@ data class PackageInfo(
     val originalName: String?,
     /** PRODUCTION или DEVELOPMENT */
     val environment: String = "PRODUCTION",
+    /** Модели, за които е файлът; празно = за всички. */
+    val models: List<String> = emptyList(),
 ) {
+    fun fitsModel(model: String?): Boolean = models.isEmpty() || models.any { it.equals(model, ignoreCase = true) }
+
     /** Име на файла в appDownURL, напр. APK-17.0.1.apk */
     val downloadName: String
         get() {
@@ -53,9 +57,10 @@ data class PackageInfo(
         }
 }
 
-data class ActiveCampaign(val id: Long, val target: CampaignTarget, val file: PackageInfo)
+/** priority – редът на инсталиране, който терминалът получава в appInfos (1 = първи). */
+data class ActiveCampaign(val id: Long, val target: CampaignTarget, val file: PackageInfo, val priority: Int = 1)
 
-data class Offer(val campaignId: Long, val file: PackageInfo)
+data class Offer(val campaignId: Long, val file: PackageInfo, val priority: Int = 1)
 
 data class UpdateRow(
     val campaignId: Long,
@@ -72,8 +77,8 @@ class CampaignRepository(private val jdbc: JdbcClient) {
     /** Активни кампании с публикуван файл, най-новите първи. */
     fun active(): List<ActiveCampaign> = jdbc.sql(
         """
-        SELECT c.id AS c_id, c.target::text AS target,
-               f.id, f.app_identifier, f.version, f.size, f.md5, f.storage_path, f.original_name, f.environment
+        SELECT c.id AS c_id, c.target::text AS target, c.priority,
+               f.id, f.app_identifier, f.version, f.size, f.md5, f.storage_path, f.original_name, f.environment, f.models::text AS models
         FROM campaign c JOIN package_file f ON f.id = c.package_file_id
         WHERE c.status = 'ACTIVE' AND c.starts_at <= now() AND f.status = 'PUBLISHED'
         ORDER BY c.starts_at DESC, c.id DESC
@@ -85,7 +90,9 @@ class CampaignRepository(private val jdbc: JdbcClient) {
             file = PackageInfo(
                 rs.getLong("id"), rs.getString("app_identifier"), rs.getString("version"), rs.getLong("size"),
                 rs.getString("md5"), rs.getString("storage_path"), rs.getString("original_name"), rs.getString("environment"),
+                Json.mapper.readValue(rs.getString("models")),
             ),
+            priority = rs.getInt("priority"),
         )
     }.list()
 
@@ -157,9 +164,12 @@ class OfferService(private val campaigns: CampaignRepository) {
             .filter { it.target.matches(t) }
             // Development файл – само за Development терминал.
             .filter { it.file.environment == "PRODUCTION" || t.environment == "DEVELOPMENT" }
+            // Файл само за определени модели (напр. фърмуер) – никога на друг модел.
+            .filter { it.file.fitsModel(t.model) }
             .filter { Versions.isNewer(it.file.version, versions.forApp(it.file.appIdentifier)) }
             .distinctBy { it.file.appIdentifier }      // по един файл на тип – от най-новата кампания
-            .map { Offer(it.id, it.file) }
+            .map { Offer(it.id, it.file, it.priority) }
+            .sortedBy { it.priority }                  // редът на инсталиране
             .toList()
     }
 }

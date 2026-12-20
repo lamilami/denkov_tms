@@ -60,3 +60,11 @@ App Lock (`appLock` в checkVer, `POST v2/{sn}/appLock`, `VERSION_CONFLICT`) е 
 | `DAMAGED`, `RETIRED` | `INVT` („Terminal is not in service“) | `INVT` |
 
 Development файл (`package_file.environment = DEVELOPMENT`) се предлага само на терминал със среда `DEVELOPMENT`.
+
+## appInfos – appUpFlag и priority (кампании)
+
+От V8 всеки елемент на `appInfos` в checkVer носи и `appUpFlag: "Y"` и `priority` (текст, `"1"` = инсталира се
+първи), както в примера на V1.5 (tms-app-lock-backend-spec.md, 4.1). Редът идва от полето **Install order** на
+кампанията; елементите са подредени по него. Значението на `appUpFlag` ≠ "Y" не е известно – трябва да се свери с V1.5.
+
+Файл с попълнени модели (`package_file.models`) се предлага само на терминал от тези модели.

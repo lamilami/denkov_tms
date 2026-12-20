@@ -92,6 +92,9 @@ export type Permission =
   | 'SECRETS_MANAGE'
   | 'TERMINAL_SWAP'
   | 'IMPORTS'
+  | 'UPDATES_VIEW'
+  | 'UPDATES_MANAGE'
+  | 'MONITORING_VIEW'
 
 export interface Organization {
   id: number
@@ -370,4 +373,162 @@ export interface OrganizationAdmin {
   merchants: number
   terminals: number
   createdAt: string
+}
+
+// ---------- Файлове и кампании ----------
+
+export const APP_TYPES = ['APK', 'FR', 'PINPAD', 'CEMV', 'CLEMV', 'CPAKEY', 'CLAKEY'] as const
+export type AppType = (typeof APP_TYPES)[number]
+
+export interface FileItem {
+  id: number
+  appIdentifier: AppType
+  version: string
+  size: number
+  md5: string
+  sha256: string
+  originalName: string | null
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  environment: Environment
+  models: string[]
+  notes: string | null
+  createdBy: string | null
+  createdAt: string
+  publishedAt: string | null
+  campaigns: number
+  activeCampaigns: number
+}
+
+export interface CampaignTarget {
+  all: boolean
+  organizationIds: number[]
+  models: string[]
+  processors: string[]
+  sns: string[]
+}
+
+export interface CampaignCounts {
+  targeted: number
+  waiting: number
+  upToDate: number
+  offered: number
+  downloaded: number
+  succeeded: number
+  failed: number
+}
+
+export type CampaignStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CANCELLED' | 'COMPLETED'
+
+export interface Campaign {
+  id: number
+  name: string
+  file: { id: number; appIdentifier: AppType; version: string; environment: Environment; models: string[] }
+  target: CampaignTarget
+  targetSummary: string
+  priority: number
+  startsAt: string
+  status: CampaignStatus
+  notes: string | null
+  createdBy: string | null
+  createdAt: string
+  finishedAt: string | null
+  counts: CampaignCounts
+}
+
+export interface TargetPreview {
+  targeted: number
+  incompatible: number
+  sample: string[]
+}
+
+export type CampaignTerminalState = 'WAITING' | 'UP_TO_DATE' | 'OFFERED' | 'DOWNLOADED' | 'SUCC' | 'FAIL'
+
+export interface CampaignTerminal {
+  id: number
+  sn: string
+  model: string | null
+  organization: string
+  merchant: string | null
+  reportedVersion: string | null
+  state: CampaignTerminalState
+  offeredAt: string | null
+  finishedAt: string | null
+  description: string | null
+  lastSeenAt: string | null
+}
+
+// ---------- Мониторинг ----------
+
+export interface MonitoringSummary {
+  total: number
+  byStatus: Partial<Record<TerminalStatus, number>>
+  online: number
+  offline: number
+  neverSeen: number
+  noContact24h: number
+  noContact7d: number
+  lowBattery: number
+  apkVersions: { label: string; count: number }[]
+  firmwareVersions: { label: string; count: number }[]
+  updatesSucceeded7d: number
+  updatesFailed7d: number
+  updatesInProgress: number
+  activeCampaigns: number
+  rklPending: number
+  rklFailed30d: number
+  appLockTemporary: number
+  newTerminalsThisWeek: number
+  newTerminalsLastWeek: number
+  newMerchantsThisWeek: number
+  newMerchantsLastWeek: number
+  generatedAt: string
+}
+
+export interface FleetRow {
+  id: number
+  sn: string
+  tid: string | null
+  organization: string
+  merchant: string | null
+  status: TerminalStatus
+  online: boolean
+  lastSeenAt: string | null
+  heartbeatAt: string | null
+  battery: number | null
+  charging: boolean | null
+  commType: string | null
+  lastStan: string | null
+  lastTxnAt: string | null
+  apkVersion: string | null
+  firmwareVersion: string | null
+  heartbeatIntervalMin: number
+}
+
+/** Качване с напредък (fetch няма прогрес при качване). */
+export function uploadWithProgress<T>(path: string, form: FormData, onProgress: (fraction: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api${path}`)
+    xhr.withCredentials = true
+    xhr.setRequestHeader('Accept', 'application/json')
+    xhr.setRequestHeader('X-XSRF-TOKEN', csrfToken())
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
+    xhr.onload = () => {
+      const data = xhr.responseText ? safeJson(xhr.responseText) : null
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data as T)
+      else {
+        const err = data && typeof data === 'object' && 'error' in data ? String((data as { error: unknown }).error) : ''
+        reject(new ApiError(xhr.status, err || xhr.statusText || 'Upload failed'))
+      }
+    }
+    xhr.onerror = () => reject(new ApiError(0, 'Network error during upload'))
+    xhr.send(form)
+  })
+}
+
+export function fmtBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
+  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
 }

@@ -15,6 +15,12 @@ import Imports from './pages/Imports'
 import ImportNew from './pages/ImportNew'
 import ImportDetail from './pages/ImportDetail'
 import Organizations from './pages/Organizations'
+import Dashboard from './pages/Dashboard'
+import Heartbeat from './pages/Heartbeat'
+import Files from './pages/Files'
+import Campaigns from './pages/Campaigns'
+import CampaignNew from './pages/CampaignNew'
+import CampaignDetail from './pages/CampaignDetail'
 import { t } from './i18n'
 
 export default function App() {
@@ -33,10 +39,16 @@ export default function App() {
     )
   }
 
-  const home = can('TERMINALS_VIEW') ? '/terminals' : can('AUDIT_VIEW') ? '/audit' : '/users'
+  const home = can('MONITORING_VIEW') ? '/dashboard' : can('TERMINALS_VIEW') ? '/terminals' : can('AUDIT_VIEW') ? '/audit' : '/users'
   return (
     <Layout>
       <Routes>
+        {can('MONITORING_VIEW') && <Route path="/dashboard" element={<Dashboard />} />}
+        {can('MONITORING_VIEW') && <Route path="/heartbeat" element={<Heartbeat />} />}
+        {can('UPDATES_VIEW') && <Route path="/files" element={<Files />} />}
+        {can('UPDATES_VIEW') && <Route path="/campaigns" element={<Campaigns />} />}
+        {can('UPDATES_MANAGE') && <Route path="/campaigns/new" element={<CampaignNew />} />}
+        {can('UPDATES_VIEW') && <Route path="/campaigns/:id" element={<CampaignDetail />} />}
         {can('TERMINALS_VIEW') && <Route path="/terminals" element={<Terminals />} />}
         {can('TERMINALS_VIEW') && <Route path="/terminals/:id" element={<TerminalDetailPage />} />}
         {can('MERCHANTS_VIEW') && <Route path="/merchants" element={<Merchants />} />}

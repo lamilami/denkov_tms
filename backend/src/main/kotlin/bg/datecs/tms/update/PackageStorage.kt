@@ -30,7 +30,17 @@ class PackageStorage(private val jdbc: JdbcClient, props: TmsProperties) {
      * Регистрира файл. Ако (appIdentifier, version) вече съществува със същото съдържание – връща го;
      * с различно съдържание – грешка (файлът е неизменяем).
      */
-    fun register(source: Path, appIdentifier: String, version: String, notes: String?, publish: Boolean): Long {
+    fun register(
+        source: Path,
+        appIdentifier: String,
+        version: String,
+        notes: String?,
+        publish: Boolean,
+        environment: String = "PRODUCTION",
+        models: List<String> = emptyList(),
+        originalName: String? = null,
+        createdBy: Long? = null,
+    ): Long {
         val app = appIdentifier.uppercase()
         require(app in APP_IDENTIFIERS) { "Unknown appIdentifier $appIdentifier" }
         require(Files.isRegularFile(source)) { "File not found: $source" }
@@ -59,17 +69,22 @@ class PackageStorage(private val jdbc: JdbcClient, props: TmsProperties) {
 
         val id = jdbc.sql(
             """
-            INSERT INTO package_file (app_identifier, version, size, md5, sha256, storage_path, original_name, status, notes, published_at)
-            VALUES (:a, :v, :size, :md5, :sha, :path, :name, :status, :notes, CASE WHEN :pub THEN now() END)
+            INSERT INTO package_file (app_identifier, version, size, md5, sha256, storage_path, original_name, status, notes,
+                                      published_at, environment, models, created_by)
+            VALUES (:a, :v, :size, :md5, :sha, :path, :name, :status, :notes, CASE WHEN :pub THEN now() END,
+                    :env, CAST(:models AS jsonb), :by)
             RETURNING id
             """,
         )
             .param("a", app).param("v", version).param("size", size)
             .param("md5", md5).param("sha", sha256).param("path", relative)
-            .param("name", source.fileName.toString())
+            .param("name", originalName ?: source.fileName.toString())
             .param("status", if (publish) "PUBLISHED" else "DRAFT")
             .param("notes", notes, Types.VARCHAR)
             .param("pub", publish)
+            .param("env", environment)
+            .param("models", bg.datecs.tms.common.Json.write(models))
+            .param("by", createdBy, Types.BIGINT)
             .query(Long::class.java).single()
         return id
     }

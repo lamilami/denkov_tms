@@ -215,10 +215,11 @@ class UserAdminController(private val users: UserAdminService, private val curre
 @RestController
 @RequestMapping("/api/organizations")
 class OrganizationController(private val jdbc: JdbcClient, private val current: CurrentUser) {
+    /** forCampaign=true – всички организации за избора на група терминали в кампания (само с право за кампании). */
     @GetMapping
-    fun list(): List<OrganizationRef> {
-        val u = current.require(Permission.TERMINALS_VIEW)
-        val scope = u.organizationScope
+    fun list(@org.springframework.web.bind.annotation.RequestParam(required = false) forCampaign: Boolean?): List<OrganizationRef> {
+        val u = if (forCampaign == true) current.require(Permission.UPDATES_MANAGE) else current.require(Permission.TERMINALS_VIEW)
+        val scope = if (forCampaign == true) null else u.organizationScope
         return jdbc.sql("SELECT id, name, type FROM organization" + (if (scope != null) " WHERE id = :o" else "") + " ORDER BY type, name")
             .apply { if (scope != null) param("o", scope) }
             .query { rs, _ -> OrganizationRef(rs.getLong(1), rs.getString(2), rs.getString(3)) }.list()

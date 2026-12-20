@@ -1,7 +1,11 @@
 // Текстовете на интерфейса (английски). Нов език = нов речник със същите ключове (напр. fr-CA).
 const en = {
   appName: 'TMS BlueServ',
+  'nav.dashboard': 'Dashboard',
   'nav.terminals': 'Terminals',
+  'nav.heartbeat': 'Heartbeat',
+  'nav.files': 'Files',
+  'nav.campaigns': 'Campaigns',
   'nav.merchants': 'Merchants',
   'nav.profiles': 'Processor profiles',
   'nav.imports': 'Imports',

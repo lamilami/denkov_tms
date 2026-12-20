@@ -17,9 +17,13 @@ export default function Layout({ children }: { children: ReactNode }) {
       <aside className="sidebar">
         <Brand />
         <nav>
+          {can('MONITORING_VIEW') && <NavLink to="/dashboard">{t('nav.dashboard')}</NavLink>}
           {can('TERMINALS_VIEW') && <NavLink to="/terminals">{t('nav.terminals')}</NavLink>}
+          {can('MONITORING_VIEW') && <NavLink to="/heartbeat">{t('nav.heartbeat')}</NavLink>}
           {can('MERCHANTS_VIEW') && <NavLink to="/merchants">{t('nav.merchants')}</NavLink>}
           {can('PROFILES_VIEW') && <NavLink to="/profiles">{t('nav.profiles')}</NavLink>}
+          {can('UPDATES_VIEW') && <NavLink to="/files">{t('nav.files')}</NavLink>}
+          {can('UPDATES_VIEW') && <NavLink to="/campaigns">{t('nav.campaigns')}</NavLink>}
           {can('IMPORTS') && <NavLink to="/imports">{t('nav.imports')}</NavLink>}
           {can('AUDIT_VIEW') && <NavLink to="/audit">{t('nav.audit')}</NavLink>}
           {can('USERS_MANAGE') && (

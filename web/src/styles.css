@@ -873,3 +873,243 @@ a.button-link:hover {
   border-bottom-color: var(--accent);
   font-weight: 600;
 }
+
+/* ---------- Табло ---------- */
+.section-title {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 4px 0 8px;
+}
+.tile-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+}
+a.tile-link:hover {
+  border-color: var(--accent);
+}
+.tile-label {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tile-value {
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.tile-value-small {
+  font-size: 22px;
+}
+.tile-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tone-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.tone-good {
+  background: var(--ok);
+}
+.tone-warning {
+  background: #d98e04;
+}
+.tone-critical {
+  background: var(--danger);
+}
+.ranked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ranked-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 120px) 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.ranked-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ranked-track {
+  height: 10px;
+  display: block;
+}
+.ranked-bar {
+  display: block;
+  height: 10px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0; /* заоблен край на данните, прав при основата */
+}
+.ranked-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+/* ---------- Напредък на кампания ---------- */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+.progress-track {
+  flex: 1;
+  height: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 0 4px 4px 0;
+  display: flex;
+  overflow: hidden;
+}
+.seg {
+  display: inline-block;
+  height: 100%;
+  box-shadow: 2px 0 0 var(--surface); /* 2px разделител между блоковете */
+}
+.seg:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.seg-ok {
+  background: var(--ok);
+}
+.seg-fail {
+  background: var(--danger);
+}
+.seg-run {
+  background: var(--accent);
+}
+.seg-wait {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.progress-text {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.progress-cell {
+  min-width: 260px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend i.seg {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  box-shadow: none;
+}
+.state-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.state-chips button {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.state-chips button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ---------- Кампания: група терминали, качване ---------- */
+.target-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+.check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 160px;
+  overflow: auto;
+}
+.upload-progress {
+  position: relative;
+  height: 22px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.upload-progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent-soft);
+  transition: width 0.2s;
+}
+.upload-progress em {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 12px;
+}
+a.link-a {
+  color: var(--accent);
+  padding: 4px 6px;
+  text-decoration: none;
+}
+a.link-a:hover {
+  text-decoration: underline;
+}
+.battery-low {
+  color: var(--warn);
+  font-weight: 600;
+}
+.notes-inline {
+  max-width: 260px;
+  white-space: normal;
+}
+.break {
+  word-break: break-all;
+}
+.grid th.nosort {
+  cursor: default;
+}
+.filter-check {
+  align-self: center;
+  padding-top: 14px;
+}
+.notes-inline {
+  font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
