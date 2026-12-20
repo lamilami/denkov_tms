@@ -86,6 +86,28 @@ services:
         condition: service_healthy
     networks: [internal]
 
+  # Възстановяване от архив (не тръгва с up):  docker compose --profile tools run --rm restore latest
+  restore:
+    image: postgres:16
+    profiles: ["tools"]
+    entrypoint: ["/bin/sh", "/restore.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: tms
+      PGDATABASE: tms
+    secrets:
+      - db_password
+    volumes:
+      - ./deploy/restore.sh:/restore.sh:ro
+      - ${TMS_BACKUP_DIR:-./backups}:/backups
+      - files:/data/files
+    stdin_open: true
+    tty: true
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
 secrets:
   tms_master_key:
     file: ./secrets/tms_master_key
