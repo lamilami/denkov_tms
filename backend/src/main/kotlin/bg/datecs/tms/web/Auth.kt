@@ -57,6 +57,18 @@ object Totp {
         }
     }
 
+    /**
+     * Диагностика: с колко 30-секундни стъпки е разминат кодът (до ±maxSteps), ако е верен за друго време.
+     * Показва разлика в часовниците на телефона и сървъра. Не приема кода.
+     */
+    fun driftSteps(secret: String, code: String, maxSteps: Int = 60, at: Instant = Instant.now()): Int? {
+        val c = code.filter(Char::isDigit)
+        if (c.length != DIGITS) return null
+        val now = step(at)
+        return (1..maxSteps).asSequence().flatMap { sequenceOf(-it, it) }
+            .firstOrNull { d -> MessageDigest.isEqual(code(secret, now + d).toByteArray(), c.toByteArray()) }
+    }
+
     fun uri(issuer: String, account: String, secret: String): String {
         fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
         return "otpauth://totp/${enc(issuer)}:${enc(account)}?secret=$secret&issuer=${enc(issuer)}&algorithm=SHA1&digits=$DIGITS&period=$PERIOD"
@@ -163,6 +175,8 @@ class AuthService(
         fun locked() = lockedUntil != null && lockedUntil.isAfter(OffsetDateTime.now())
     }
 
+    private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
+
     /** За непознат потребител хешираме празна парола – времето за отговор е същото. */
     private val dummyHash: String by lazy { encoder.encode("dummy-password-for-timing")!! }
 
@@ -213,10 +227,19 @@ class AuthService(
         val secret = pending.setupSecret ?: cipher.decrypt(a.totpSecret!!)
         val step = Totp.verify(secret, req.code, a.totpLastStep)
         if (step == null) {
+            val drift = Totp.driftSteps(secret, req.code)
+            if (drift != null) {
+                log.warn(
+                    "TOTP code of user {} is valid for a time {} s {} the server clock – check the time on the phone and on the server",
+                    a.username, kotlin.math.abs(drift) * 30, if (drift < 0) "behind" else "ahead of",
+                )
+            } else if (Totp.verify(secret, req.code, null) != null) {
+                log.warn("TOTP code of user {} was already used – wait for the next code", a.username)
+            }
             registerFailure(a, request.remoteAddr)
             pending.attempts++
             if (pending.attempts >= props.web.maxFailedLogins) session.removeAttribute(PENDING) else session.setAttribute(PENDING, pending)
-            throw ApiException(HttpStatus.UNAUTHORIZED, "Invalid code")
+            throw ApiException(HttpStatus.UNAUTHORIZED, "Invalid code. Check that the time on your phone is set automatically.")
         }
         if (pending.setupSecret != null) {
             jdbc.sql("UPDATE app_user SET totp_secret_encrypted = :s, updated_at = now() WHERE id = :id")
