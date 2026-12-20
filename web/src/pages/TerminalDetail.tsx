@@ -100,7 +100,7 @@ export default function TerminalDetailPage() {
             <KeyValues
               rows={[
                 ['MID', <span className="mono">{d.merchant.mid}</span>],
-                ['Name', d.merchant.name],
+                ['Name', can('MERCHANTS_VIEW') && d.merchant.id ? <Link to={`/merchants/${d.merchant.id}`}>{d.merchant.name}</Link> : d.merchant.name],
                 ['Location', d.merchant.location],
                 ['Address', [d.merchant.address, d.merchant.city, d.merchant.state, d.merchant.postalCode].filter(Boolean).join(', ')],
                 ['Phone', d.merchant.phone],

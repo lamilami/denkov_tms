@@ -110,7 +110,7 @@ class TerminalWebService(
         f.organizationId?.let { where += "t.organization_id = :org"; params["org"] = it }
         f.q?.trim()?.ifBlank { null }?.let {
             where += "(t.sn ILIKE :q OR t.tid ILIKE :q OR m.mid ILIKE :q OR m.name ILIKE :q)"
-            params["q"] = "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            params["q"] = like(it)
         }
         f.status?.trim()?.ifBlank { null }?.let { where += "t.status = :status"; params["status"] = it.uppercase() }
         f.processor?.trim()?.ifBlank { null }?.let { where += "$PROCESSOR = :proc"; params["proc"] = it.uppercase() }
@@ -149,7 +149,7 @@ class TerminalWebService(
             SELECT t.id, t.sn, t.tid, t.model, t.status, $ONLINE AS online, t.last_seen_at, t.last_ip, t.heartbeat_interval_min,
                    t.organization_id, o.name AS org, o.type AS org_type, $PROCESSOR AS processor,
                    COALESCE(t.fiserv_project, p.fiserv_project) AS fiserv_project, p.name AS profile, t.processor_config::text AS config,
-                   m.mid, m.name AS merchant, m.phone, m.mcc, l.name AS location, l.address, l.city, l.state, l.postal_code
+                   m.id AS merchant_id, m.mid, m.name AS merchant, m.phone, m.mcc, l.name AS location, l.address, l.city, l.state, l.postal_code
             $FROM
             WHERE t.id = :id
             """,
@@ -251,7 +251,7 @@ class TerminalWebService(
         getString("profile"), getString("config"),
         getString("mid")?.let {
             mapOf(
-                "mid" to it, "name" to getString("merchant"), "phone" to getString("phone"), "mcc" to getString("mcc"),
+                "id" to getLong("merchant_id"), "mid" to it, "name" to getString("merchant"), "phone" to getString("phone"), "mcc" to getString("mcc"),
                 "location" to getString("location"), "address" to getString("address"), "city" to getString("city"),
                 "state" to getString("state"), "postalCode" to getString("postal_code"),
             )

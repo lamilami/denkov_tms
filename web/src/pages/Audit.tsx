@@ -22,6 +22,15 @@ const ACTIONS = [
   'TERMINAL_UNBLOCK',
   'APP_LOCK_TEMP_PASSWORD',
   'APP_LOCK_TEMP_EXPIRED',
+  'MERCHANT_CREATE',
+  'MERCHANT_UPDATE',
+  'LOCATION_CREATE',
+  'LOCATION_UPDATE',
+  'TERMINAL_LINK',
+  'TERMINAL_UNLINK',
+  'PROFILE_CREATE',
+  'PROFILE_UPDATE',
+  'PROFILE_COPY',
 ]
 
 export default function Audit() {
@@ -64,6 +73,9 @@ export default function Audit() {
           <select value={filters.entityType} onChange={(e) => setFilters({ ...filters, entityType: e.target.value })}>
             <option value="">{t('common.all')}</option>
             <option>TERMINAL</option>
+            <option>MERCHANT</option>
+            <option>LOCATION</option>
+            <option>PROFILE</option>
             <option>USER</option>
           </select>
         </label>

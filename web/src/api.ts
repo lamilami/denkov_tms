@@ -68,6 +68,10 @@ export type Permission =
   | 'TERMINAL_BLOCK'
   | 'APP_LOCK_TEMP_PASSWORD'
   | 'SECRETS_LAST4'
+  | 'MERCHANTS_VIEW'
+  | 'MERCHANTS_MANAGE'
+  | 'PROFILES_VIEW'
+  | 'PROFILES_MANAGE'
 
 export interface Organization {
   id: number
@@ -182,6 +186,75 @@ export interface UserRow {
   lastLoginAt: string | null
   createdAt: string
 }
+
+export interface MerchantRow {
+  id: number
+  mid: string
+  name: string
+  organization: Organization
+  phone: string | null
+  mcc: string | null
+  locations: number
+  terminals: number
+}
+
+export interface LinkedTerminal {
+  id: number
+  sn: string
+  tid: string | null
+  model: string | null
+  processor: string | null
+  status: TerminalStatus
+  online: boolean
+  lastSeenAt: string | null
+}
+
+export interface Location {
+  id: number
+  name: string
+  address: string | null
+  city: string | null
+  state: string | null
+  postalCode: string | null
+  timezone: string | null
+  receiptLine1: string | null
+  receiptLine2: string | null
+  terminals: LinkedTerminal[]
+}
+
+export interface Merchant {
+  id: number
+  mid: string
+  name: string
+  organization: Organization
+  phone: string | null
+  mcc: string | null
+  currencyCode: string | null
+  countryCode: string | null
+  merchantType: string | null
+  qsrLimit: number | null
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+  locations: Location[]
+}
+
+export type ConfigValue = string | number | boolean
+
+export interface Profile {
+  id: number
+  name: string
+  processor: 'TSYS' | 'FISERV'
+  fiservProject: string | null
+  organization: Organization | null
+  config: Record<string, ConfigValue>
+  terminals: number
+  createdAt: string
+  updatedAt: string
+  editable: boolean
+}
+
+export const FISERV_PROJECTS = ['RDA059', 'RDA068', 'RDA074', 'RDA075']
 
 export interface AuditRow {
   id: number

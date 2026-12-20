@@ -601,3 +601,86 @@ table.grid {
 h1.mono {
   font-size: 22px;
 }
+
+/* ---------- Формуляри, мърчанти, профили ---------- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+.kv-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px 24px;
+}
+.notes {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.card-head h2 {
+  margin-bottom: 4px;
+}
+.card-head p + p {
+  margin-top: 2px;
+}
+.grid th.num,
+.grid td.num {
+  text-align: right;
+}
+.badge-global {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pick-list {
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.pick {
+  display: grid;
+  grid-template-columns: auto 110px 90px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.pick:last-child {
+  border-bottom: none;
+}
+.pick:hover {
+  background: var(--surface-2);
+}
+.pick-list > p {
+  padding: 12px;
+}
+.config-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.config-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 130px minmax(160px, 2fr) 32px;
+  gap: 8px;
+  align-items: center;
+}
+.config-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.card.stack h2 {
+  margin-bottom: 4px;
+}

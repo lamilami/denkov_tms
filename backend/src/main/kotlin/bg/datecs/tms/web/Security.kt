@@ -47,6 +47,12 @@ enum class Permission(vararg val roles: Role) {
     APP_LOCK_TEMP_PASSWORD(Role.ADMIN, Role.SUPPORT),
     /** Последните 4 знака на процесорните тайни. Наблюдателят не ги вижда. */
     SECRETS_LAST4(Role.ADMIN, Role.SUPPORT, Role.MERCHANT_MANAGER),
+    MERCHANTS_VIEW(Role.ADMIN, Role.FILE_OPERATOR, Role.SUPPORT, Role.MERCHANT_MANAGER, Role.VIEWER),
+    /** Мърчанти, локации, свързване на терминали – само в своята организация (освен Администратор). */
+    MERCHANTS_MANAGE(Role.ADMIN, Role.MERCHANT_MANAGER),
+    PROFILES_VIEW(Role.ADMIN, Role.FILE_OPERATOR, Role.SUPPORT, Role.MERCHANT_MANAGER, Role.VIEWER),
+    /** Профили на своята организация; общите шаблони – само Администратор. */
+    PROFILES_MANAGE(Role.ADMIN, Role.MERCHANT_MANAGER),
     ;
 
     companion object {
